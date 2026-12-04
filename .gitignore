@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+node_modules/
+vendor/
+.next/
+storage/*.key
+.claude/settings.local.json
+.phpunit.cache/
+coverage/

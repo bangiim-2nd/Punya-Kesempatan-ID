@@ -1,0 +1,33 @@
+/* Buka Jalan — design tokens dari prototipe P1 (Blueprint v1.1 §13) */
+:root {
+  --bj-ink: #181e25;
+  --bj-muted: #606972;
+  --bj-orange: #ec6b2e;
+  --bj-deep: #a63c0d;     /* gunakan untuk teks oranye di atas terang (kontras) */
+  --bj-cream: #f7f4ee;
+  --bj-paper: #ffffff;
+  --bj-line: #e6e2db;
+  --bj-green: #176f55;
+  --bj-blue: #255eae;
+  --bj-purple: #7552a8;
+
+  --bj-radius: 20px;
+  --bj-font: "Inter", "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Breakpoint prototipe: P1 900/640, P2 950/650 — satukan setelah review visual */
+  --bj-bp-lg: 900px;
+  --bj-bp-sm: 640px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* Tailwind (v4) — salin ke globals.css:
+@theme {
+  --color-ink: #181e25; --color-muted: #606972; --color-orange: #ec6b2e; --color-deep: #a63c0d;
+  --color-cream: #f7f4ee; --color-paper: #ffffff; --color-line: #e6e2db;
+  --color-green: #176f55; --color-blue: #255eae; --color-purple: #7552a8;
+  --radius-bj: 20px;
+}
+*/

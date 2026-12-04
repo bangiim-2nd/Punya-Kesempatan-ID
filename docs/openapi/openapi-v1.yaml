@@ -1,0 +1,209 @@
+openapi: 3.1.0
+info:
+  title: Buka Jalan API v1 (draft)
+  version: 0.1.0-draft
+  description: |
+    Turunan Blueprint v1.1 §11–§12. Draft — belum tervalidasi.
+    Browser memanggil lewat BFF same-origin; tidak ada bearer token di browser.
+servers:
+  - url: https://api.punyakesempatan.id/api/v1
+components:
+  parameters:
+    Slug: { name: slug, in: path, required: true, schema: { type: string, example: "00" } }
+    Id: { name: id, in: path, required: true, schema: { type: string, description: ULID } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: false, schema: { type: string, maxLength: 120 } }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code: { type: string, enum: [INVALID_LAB, REGISTRATION_CLOSED, STATE_CONFLICT, CAPACITY_CONFLICT, IDEMPOTENCY_MISMATCH, RATE_LIMITED, VALIDATION_FAILED, NOT_FOUND, FORBIDDEN, UNAUTHENTICATED] }
+            message: { type: string }
+            fields: { type: object, additionalProperties: { type: array, items: { type: string } } }
+            request_id: { type: string }
+    RegistrationRequest:
+      type: object
+      required: [name, email, lab_code, privacy_notice_version, service_consent]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        email: { type: string, format: email, maxLength: 120 }
+        lab_code: { type: string, enum: [career, skill, creator] }
+        privacy_notice_version: { type: string }
+        service_consent: { type: boolean, const: true }
+        follow_up_opt_in: { type: boolean, default: false }
+    Lab:
+      type: object
+      properties:
+        code: { type: string, enum: [career, skill, creator] }
+        title: { type: string }
+        output: { type: string }
+        availability: { type: string, enum: [open, limited, full, closed], description: Informatif, bukan angka kuota pasti }
+    Registration:
+      type: object
+      properties:
+        id: { type: string }
+        program_slug: { type: string }
+        lab_code: { type: string }
+        status: { type: string, enum: [pending_verification, confirmed, waitlisted, expired, cancelled] }
+        confirmed_at: { type: [string, "null"], format: date-time }
+    Mission:
+      type: object
+      properties:
+        code: { type: string, enum: [explore, connect, start] }
+        stamp_label: { type: string, enum: [Explorer, Connector, Starter] }
+        awarded: { type: boolean }
+        awarded_at: { type: [string, "null"], format: date-time }
+        claimable_by_participant: { type: boolean, description: "false untuk connect" }
+    Passport:
+      type: object
+      properties:
+        id: { type: string }
+        selected_path: { type: [string, "null"], enum: [career, skill, business, access, social_project, null] }
+        progress_percent: { type: integer, enum: [0, 33, 67, 100] }
+        missions: { type: array, items: { $ref: "#/components/schemas/Mission" } }
+    PathRequest:
+      type: object
+      required: [selected_path]
+      properties:
+        selected_path: { type: string, enum: [career, skill, business, access, social_project] }
+    ActionPlanRequest:
+      type: object
+      required: [goal, action]
+      properties:
+        goal: { type: string, minLength: 1, maxLength: 120 }
+        barrier: { type: [string, "null"], maxLength: 240 }
+        action: { type: string, minLength: 1, maxLength: 240 }
+        due_date: { type: [string, "null"], format: date }
+        support_needed: { type: [string, "null"], maxLength: 240 }
+    ActionPlan:
+      allOf:
+        - $ref: "#/components/schemas/ActionPlanRequest"
+        - type: object
+          properties:
+            id: { type: string }
+            version: { type: integer }
+            status: { type: string, enum: [active, superseded] }
+            progress_status: { type: string, enum: [not_started, in_progress, blocked, self_reported_done, verified, needs_revision] }
+    ProgressRequest:
+      type: object
+      required: [reported_status]
+      properties:
+        reported_status: { type: string, enum: [in_progress, blocked, self_reported_done] }
+        note: { type: [string, "null"], maxLength: 500 }
+    Opportunity:
+      type: object
+      properties:
+        id: { type: string }
+        category: { type: string, enum: [career, skill, business] }
+        title: { type: string }
+        description: { type: string }
+        eligibility: { type: string }
+        cost_info: { type: string }
+        deadline: { type: [string, "null"], format: date }
+        source_url: { type: string, format: uri }
+        partner_name: { type: [string, "null"] }
+  responses:
+    Err: { description: Error, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+paths:
+  /products/{slug}:
+    get: { summary: Produk (hanya buka-jalan), parameters: [{ $ref: "#/components/parameters/Slug" }], responses: { "200": { description: OK }, "404": { $ref: "#/components/responses/Err" } } }
+  /programs/{slug}:
+    get: { summary: Program published, parameters: [{ $ref: "#/components/parameters/Slug" }], responses: { "200": { description: OK }, "404": { $ref: "#/components/responses/Err" } } }
+  /programs/{slug}/labs:
+    get:
+      summary: Lab program
+      parameters: [{ $ref: "#/components/parameters/Slug" }]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: "#/components/schemas/Lab" } } } } } } } }
+  /programs/{slug}/agenda:
+    get: { summary: Agenda yang boleh ditampilkan, parameters: [{ $ref: "#/components/parameters/Slug" }], responses: { "200": { description: OK } } }
+  /programs/{slug}/registrations:
+    post:
+      summary: Registrasi guest (throttle + idempotency)
+      parameters: [{ $ref: "#/components/parameters/Slug" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/RegistrationRequest" } } } }
+      responses:
+        "202": { description: "Diterima — respons generik, tidak membocorkan akun yang ada" }
+        "422": { $ref: "#/components/responses/Err" }
+        "429": { $ref: "#/components/responses/Err" }
+  /programs/{slug}/opportunities:
+    get:
+      summary: Katalog published
+      parameters:
+        - { $ref: "#/components/parameters/Slug" }
+        - { name: category, in: query, schema: { type: string, enum: [career, skill, business] } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: "#/components/schemas/Opportunity" } } } } } } } }
+  /auth/verify-email:
+    post:
+      summary: Konsumsi token (sekali pakai, 30 menit)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string } } } } } }
+      responses: { "200": { description: Terverifikasi }, "410": { description: Kedaluwarsa/terpakai } }
+  /auth/login:
+    post: { summary: "Login — mekanisme TBD (ADR-003)", responses: { "202": { description: OK } } }
+  /auth/logout:
+    post: { summary: Logout + revoke sesi, responses: { "204": { description: OK } } }
+  /me/registrations:
+    get: { summary: Registrasi milik sendiri, responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: "#/components/schemas/Registration" } } } } } } } } }
+  /me/registrations/{id}/cancel:
+    post: { summary: Batalkan (idempoten), parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/IdempotencyKey" }], responses: { "200": { description: OK }, "409": { $ref: "#/components/responses/Err" } } }
+  /me/registrations/{id}/joining-info:
+    get: { summary: "Info bergabung — hanya confirmed & sudah dirilis", parameters: [{ $ref: "#/components/parameters/Id" }], responses: { "200": { description: OK }, "404": { $ref: "#/components/responses/Err" } } }
+  /me/registrations/{id}/assessments:
+    post: { summary: Asesmen sukarela, parameters: [{ $ref: "#/components/parameters/Id" }], responses: { "201": { description: Created } } }
+  /me/passports/{id}:
+    get: { summary: Paspor (owner, confirmed), parameters: [{ $ref: "#/components/parameters/Id" }], responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Passport" } } } }, "404": { $ref: "#/components/responses/Err" } } }
+  /me/passports/{id}/path:
+    put:
+      summary: Simpan jalur → event Explore
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PathRequest" } } } }
+      responses: { "200": { description: OK }, "422": { $ref: "#/components/responses/Err" } }
+  /me/passports/{id}/missions:
+    get: { summary: Status misi, parameters: [{ $ref: "#/components/parameters/Id" }], responses: { "200": { description: OK } } }
+  /me/passports/{id}/action-plans:
+    get: { summary: Riwayat versi rencana, parameters: [{ $ref: "#/components/parameters/Id" }], responses: { "200": { description: OK } } }
+    post:
+      summary: Buat versi baru → event Start
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ActionPlanRequest" } } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/ActionPlan" } } } }, "422": { $ref: "#/components/responses/Err" } }
+  /me/action-plans/{id}/progress:
+    post:
+      summary: Self-report (tidak pernah verified)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ProgressRequest" } } } }
+      responses: { "201": { description: Created } }
+  /me/passports/{id}/follow-ups:
+    get: { summary: Jadwal D+7/30/90, parameters: [{ $ref: "#/components/parameters/Id" }], responses: { "200": { description: OK } } }
+  /me/follow-ups/{id}/responses:
+    post: { summary: Respons follow-up sukarela, parameters: [{ $ref: "#/components/parameters/Id" }], responses: { "201": { description: Created } } }
+  /me/privacy/requests:
+    post: { summary: Permintaan akses/penghapusan data, responses: { "202": { description: Diterima } } }
+  /admin/programs:
+    post: { summary: Buat program (manager/super admin scoped), responses: { "201": { description: Created }, "403": { $ref: "#/components/responses/Err" } } }
+  /admin/programs/{id}:
+    patch: { summary: Ubah program (scoped), parameters: [{ $ref: "#/components/parameters/Id" }], responses: { "200": { description: OK } } }
+  /admin/programs/{id}/labs:
+    post: { summary: Tambah lab (scoped), parameters: [{ $ref: "#/components/parameters/Id" }], responses: { "201": { description: Created } } }
+  /admin/registrations/{id}/attendance:
+    post:
+      summary: Catat kehadiran (facilitator assigned) — dapat memicu Connect
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [session_key, status], properties: { session_key: { type: string }, status: { type: string, enum: [attended, completed, absent] }, confirm_connect: { type: boolean } } } } } }
+      responses: { "200": { description: OK }, "403": { $ref: "#/components/responses/Err" } }
+  /admin/progress/{id}/verification:
+    post:
+      summary: Review progres (officer assigned, diaudit)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [decision], properties: { decision: { type: string, enum: [verified, needs_revision, revoked] }, reason: { type: string, maxLength: 500 } } } } } }
+      responses: { "201": { description: Created }, "403": { $ref: "#/components/responses/Err" } }
+  /admin/opportunities:
+    post: { summary: Draft peluang (editor), responses: { "201": { description: Created } } }
+  /admin/opportunities/{id}/publish:
+    post: { summary: Publish (reviewer, validasi sumber), parameters: [{ $ref: "#/components/parameters/Id" }], responses: { "200": { description: OK } } }
+  /admin/programs/{id}/metrics:
+    get: { summary: "KPI agregat + VOP (cut-off, denominator, small-cell suppression)", parameters: [{ $ref: "#/components/parameters/Id" }], responses: { "200": { description: OK } } }

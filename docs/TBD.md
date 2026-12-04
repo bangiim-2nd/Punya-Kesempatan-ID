@@ -1,0 +1,14 @@
+# Keputusan TBD sebelum go-live (Blueprint §20)
+- [ ] Identitas resmi penyelenggara / pengendali data
+- [ ] DNS & hosting
+- [ ] Logo / aset final
+- [ ] Mekanisme login (email-link vs password)
+- [ ] Kapasitas per lab
+- [ ] Kriteria peserta & kebijakan usia (<18 / wali)
+- [ ] Kebijakan biaya & pembatalan
+- [ ] Fasilitator & mitra
+- [ ] Zoom link
+- [ ] Retensi data
+- [ ] Definisi milestone VOP
+- [ ] Approval publish
+- [ ] Tim & anggaran development

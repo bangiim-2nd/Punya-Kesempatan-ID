@@ -1,0 +1,9 @@
+{
+  "name": "@bukajalan/design-tokens",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Token desain Buka Jalan dari prototipe P1 (Blueprint v1.1 §13).",
+  "exports": {
+    "./tokens.css": "./tokens.css"
+  }
+}

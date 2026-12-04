@@ -1,0 +1,31 @@
+@import "tailwindcss";
+/* Token P1 — sumber tunggal di packages/design-tokens (Blueprint v1.1 §13). */
+@import "@bukajalan/design-tokens/tokens.css";
+
+@theme inline {
+  --color-ink: var(--bj-ink);
+  --color-muted: var(--bj-muted);
+  --color-orange: var(--bj-orange);
+  --color-deep: var(--bj-deep);
+  --color-cream: var(--bj-cream);
+  --color-paper: var(--bj-paper);
+  --color-line: var(--bj-line);
+  --color-green: var(--bj-green);
+  --color-blue: var(--bj-blue);
+  --color-purple: var(--bj-purple);
+  --radius-bj: var(--bj-radius);
+  --font-sans: var(--font-inter), var(--font-jakarta), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), system-ui, sans-serif;
+  --breakpoint-sm: 640px;
+  --breakpoint-lg: 900px;
+}
+
+body {
+  background: var(--bj-cream);
+  color: var(--bj-ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--bj-blue);
+  outline-offset: 2px;
+}
