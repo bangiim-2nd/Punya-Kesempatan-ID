@@ -8,6 +8,7 @@ const nav = [
   { href: `${site.programPath}#lab`, label: "Pilihan Lab" },
   { href: `${site.programPath}#agenda`, label: "Agenda" },
   { href: `${site.programPath}#faq`, label: "FAQ" },
+  { href: "/masuk", label: "Masuk" },
 ];
 
 export function BrandHeader() {

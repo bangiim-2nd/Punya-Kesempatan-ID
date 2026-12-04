@@ -48,6 +48,7 @@ jobs:
       DB_DATABASE: bukajalan_test
       DB_USERNAME: root
       DB_PASSWORD: ""
+      BFF_SERVICE_SECRET: ci-bff-secret-0123456789abcdef0123456789
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -84,5 +85,7 @@ jobs:
         run: pnpm --filter web lint
       - name: Typecheck
         run: pnpm --filter web typecheck
+      - name: Test (Vitest — BFF)
+        run: pnpm --filter web test
       - name: Build
         run: pnpm --filter web build

@@ -1,11 +1,16 @@
 <?php
 
 use App\Http\Middleware\AssignRequestId;
+use App\Modules\Identity\Http\Middleware\VerifyBffRequest;
 use App\Support\Http\ApiErrorRenderer;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Context;
+use Illuminate\Support\Facades\Log;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -17,10 +22,32 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(AssignRequestId::class);
+
+        // Verifikasi BFF WAJIB berjalan sebelum guard peserta membaca X-Session-Ref.
+        // Tanpa ini, prioritas bawaan menjalankan Authenticate lebih dulu.
+        $middleware->prependToPriorityList(
+            before: AuthenticatesRequests::class,
+            prepend: VerifyBffRequest::class,
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
         $exceptions->render(new ApiErrorRenderer);
+
+        // Jangan pernah flash input sensitif ke session (§16).
+        $exceptions->dontFlash(['password', 'password_confirmation', 'current_password', 'token', 'email']);
+
+        // QueryException memuat SQL + binding (bisa berisi email/token). Laporkan
+        // hanya SQLSTATE + request id; jangan biarkan Laravel menulis pesan lengkap.
+        $exceptions->report(function (QueryException $e) {
+            Log::error('database.query_failed', [
+                'sqlstate' => (string) $e->getCode(),
+                'driver_code' => $e->errorInfo[1] ?? null,
+                'request_id' => Context::get('request_id'),
+            ]);
+
+            return false;
+        });
     })->create();

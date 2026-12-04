@@ -1,6 +1,6 @@
 # ADR-003: Session BFF, tanpa token di browser
 
-- Status: Proposed — TBD login (bisa dikonfigurasi)
+- Status: Proposed — TBD login (bisa dikonfigurasi; diimplementasikan E03, lihat ADR-010)
 - Tanggal: 2026-12-04
 - Sumber: Blueprint Buka Jalan v1.1 §5, §16, §20
 

@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -19,6 +20,9 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->assertSafeDeploymentConfig();
         $this->configureRateLimiting();
+
+        // Cegah lazy loading (N+1), atribut hilang, dan mass assignment yang dibuang diam-diam.
+        Model::shouldBeStrict(! $this->app->isProduction());
     }
 
     private function configureRateLimiting(): void

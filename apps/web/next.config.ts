@@ -49,6 +49,7 @@ const nextConfig: NextConfig = {
       // Halaman bertoken di query string: tanpa Referer sama sekali.
       { source: "/verifikasi-email", headers: [...privateHeaders, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/masuk", headers: [...privateHeaders, { key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/masuk/:path*", headers: [...privateHeaders, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/api/bff/:path*", headers: privateHeaders },
     ];
   },

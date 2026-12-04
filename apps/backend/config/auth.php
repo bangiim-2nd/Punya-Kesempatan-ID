@@ -42,6 +42,12 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // Peserta: sesi opaque yang dipegang BFF (ADR-003). Lihat IdentityServiceProvider.
+        'participant' => [
+            'driver' => 'bj-session',
+            'provider' => 'users',
+        ],
     ],
 
     /*

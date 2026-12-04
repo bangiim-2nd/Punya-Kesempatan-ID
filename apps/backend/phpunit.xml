@@ -27,6 +27,9 @@
         <env name="DB_DATABASE" value="bukajalan_test"/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
+        <env name="BFF_SERVICE_SECRET" value="test-bff-secret-0123456789abcdef0123"/>
+        <env name="BJ_PORTAL_URL" value="https://portal.test"/>
+        <env name="BJ_LOGIN_METHOD" value="email_link"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>

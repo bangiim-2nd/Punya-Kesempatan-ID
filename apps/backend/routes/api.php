@@ -1,11 +1,14 @@
 <?php
 
 use App\Modules\Catalog\Http\Controllers\PublicCatalogController;
+use App\Modules\Identity\Http\Controllers\AuthController;
+use App\Modules\Identity\Http\Controllers\MeController;
+use App\Modules\Identity\Http\Middleware\VerifyBffRequest;
 use Illuminate\Support\Facades\Route;
 
 /*
 | API v1 (Blueprint §12). Prefix `api/v1` diatur di bootstrap/app.php.
-| Browser tidak memanggil ini langsung untuk data pribadi — lewat BFF Next.js (E03).
+| Endpoint ber-sesi hanya untuk BFF Next.js (X-BFF-Auth); browser tidak memanggilnya langsung.
 */
 
 // Publik, read-only, hanya konten published (AC01).
@@ -14,4 +17,27 @@ Route::middleware('throttle:public-read')->group(function () {
     Route::get('programs/{slug}', [PublicCatalogController::class, 'program']);
     Route::get('programs/{slug}/labs', [PublicCatalogController::class, 'labs']);
     Route::get('programs/{slug}/agenda', [PublicCatalogController::class, 'agenda']);
+    Route::get('auth/config', [AuthController::class, 'config']);
+});
+
+// Autentikasi — hanya BFF.
+Route::middleware([VerifyBffRequest::class])->prefix('auth')->group(function () {
+    Route::middleware('throttle:auth')->group(function () {
+        Route::post('login', [AuthController::class, 'login']);
+        Route::post('password/forgot', [AuthController::class, 'forgotPassword']);
+    });
+    Route::middleware('throttle:auth-verify')->group(function () {
+        Route::post('verify-email', [AuthController::class, 'verifyEmail']);
+        Route::post('password/reset', [AuthController::class, 'resetPassword']);
+    });
+    Route::post('logout', [AuthController::class, 'logout']);
+});
+
+// Data milik pengguna yang masuk — BFF + sesi peserta (AC06).
+Route::middleware([VerifyBffRequest::class, 'auth:participant'])->prefix('me')->group(function () {
+    Route::get('/', [MeController::class, 'show']);
+    Route::get('consents', [MeController::class, 'consents']);
+    Route::post('consents', [MeController::class, 'grantConsent']);
+    Route::post('consents/{purpose}/withdraw', [MeController::class, 'withdrawConsent']);
+    Route::post('password', [MeController::class, 'setPassword'])->middleware('throttle:auth');
 });

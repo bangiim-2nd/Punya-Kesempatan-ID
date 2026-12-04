@@ -46,8 +46,10 @@ it('menormalkan email dan menolak duplikat akun', function () {
 it('menyimpan data pengguna minimal tanpa atribut sensitif atau politik (AC16)', function () {
     $columns = Schema::getColumnListing('users');
 
+    // `password`: kredensial nullable khusus BJ_LOGIN_METHOD=password (ADR-003), bukan atribut pribadi.
+    // Kolom baru di sini WAJIB lewat review privacy — test ini sengaja kaku.
     expect($columns)->toEqualCanonicalizing([
-        'id', 'name', 'email', 'normalized_email', 'email_verified_at', 'status', 'created_at', 'updated_at',
+        'id', 'name', 'email', 'normalized_email', 'email_verified_at', 'password', 'status', 'created_at', 'updated_at',
     ]);
 });
 
