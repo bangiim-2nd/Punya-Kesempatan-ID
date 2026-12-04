@@ -115,3 +115,85 @@ it('hanya menerima checkpoint follow-up D+7/30/90 (AC11)', function () {
         'id' => (string) Str::ulid(), 'passport_id' => $passportId, 'checkpoint_days' => 14, 'due_at' => now(),
     ]);
 })->throws(QueryException::class);
+
+/*
+| Pengerasan constraint hasil review QA/privacy E01 (migration harden_domain_constraints).
+*/
+
+function makePassportFixture(): array
+{
+    [$programId, $labId] = makeLabFixture();
+    $regId = insertRegistration(User::factory()->create()->id, $programId, $labId);
+    $passportId = (string) Str::ulid();
+    DB::table('passports')->insert(['id' => $passportId, 'registration_id' => $regId]);
+
+    return [$passportId, $regId, $programId, $labId];
+}
+
+it('memakai sesi MySQL UTC (AC11, AC12)', function () {
+    expect(DB::selectOne('select @@session.time_zone as tz')->tz)->toBe('+00:00');
+});
+
+it('menyimpan verifications.verified_at dengan presisi mikrodetik (AC12)', function () {
+    $precision = DB::selectOne("select DATETIME_PRECISION as p from information_schema.COLUMNS
+        where TABLE_SCHEMA = database() and TABLE_NAME = 'verifications' and COLUMN_NAME = 'verified_at'")->p;
+
+    expect((int) $precision)->toBe(6);
+});
+
+it('menolak dua action plan aktif pada satu paspor, tetapi mengizinkan versi superseded (AC08)', function () {
+    [$passportId] = makePassportFixture();
+    $plan = fn (int $v, string $status) => DB::table('action_plans')->insert([
+        'id' => (string) Str::ulid(), 'passport_id' => $passportId, 'version' => $v,
+        'goal' => 'g', 'action' => 'a', 'status' => $status,
+    ]);
+
+    $plan(1, 'superseded');
+    $plan(2, 'superseded');
+    $plan(3, 'active');
+    $plan(4, 'active');
+})->throws(QueryException::class, 'uq_plan_single_active');
+
+it('menolak role ber-scope program/lab tanpa scope_id (AC13)', function () {
+    DB::table('role_assignments')->insert([
+        'id' => (string) Str::ulid(), 'user_id' => User::factory()->create()->id,
+        'role' => 'follow_up_officer', 'scope_type' => 'program', 'scope_id' => null,
+    ]);
+})->throws(QueryException::class);
+
+it('menolak role global ganda untuk user yang sama (AC13)', function () {
+    $userId = User::factory()->create()->id;
+    $row = fn () => DB::table('role_assignments')->insert([
+        'id' => (string) Str::ulid(), 'user_id' => $userId,
+        'role' => 'super_admin', 'scope_type' => 'global', 'scope_id' => null,
+    ]);
+
+    $row();
+    $row();
+})->throws(QueryException::class);
+
+it('menolak fasilitator ber-scope global (AC13)', function () {
+    DB::table('role_assignments')->insert([
+        'id' => (string) Str::ulid(), 'user_id' => User::factory()->create()->id,
+        'role' => 'facilitator', 'scope_type' => 'global', 'scope_id' => null,
+    ]);
+})->throws(QueryException::class);
+
+it('menerima fasilitator ber-scope lab', function () {
+    [, , , $labId] = makePassportFixture();
+    DB::table('role_assignments')->insert([
+        'id' => (string) Str::ulid(), 'user_id' => User::factory()->create()->id,
+        'role' => 'facilitator', 'scope_type' => 'lab', 'scope_id' => $labId,
+    ]);
+
+    expect(DB::table('role_assignments')->where('scope_key', $labId)->count())->toBe(1);
+});
+
+it('menolak stempel dari attendance tanpa verified_by fasilitator (AC07)', function () {
+    [$passportId, $regId] = makePassportFixture();
+    DB::table('passport_stamps')->insert([
+        'id' => (string) Str::ulid(), 'passport_id' => $passportId,
+        'mission_definition_id' => DB::table('mission_definitions')->where('code', 'connect')->value('id'),
+        'awarded_at' => now(), 'source_type' => 'attendance', 'source_id' => $regId,
+    ]);
+})->throws(QueryException::class);

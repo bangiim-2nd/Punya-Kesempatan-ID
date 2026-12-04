@@ -21,3 +21,22 @@
 
 ## Pertanyaan terbuka
 - Hosting (§17, §20): Node runtime, worker queue permanen, dan cron harus didukung sebelum memilih shared hosting vs VPS.
+
+## Addendum 2026-12-05: hasil review QA & privacy E01
+1. **Sesi DB = UTC** (`DB_TIMEZONE=+00:00`), sehingga `NOW()`/`CURRENT_TIMESTAMP` konsisten antara lokal (WIB) dan CI.
+2. **Constraint DB sebagai pagar kedua** (migration `harden_domain_constraints`):
+   - satu action plan aktif per paspor (generated column `active_marker` + unique);
+   - `verifications.verified_at` presisi mikrodetik; query VOP memakai tie-breaker ULID `id`;
+   - stempel bersumber `attendance` wajib punya `verified_by`;
+   - `role_assignments`: `scope_id` wajib untuk program/lab dan kosong untuk global; unique memakai `scope_key = COALESCE(scope_id,'*')`.
+3. **Matriks role × scope (asumsi turunan §9, perlu konfirmasi pemilik produk):** facilitator→lab; follow_up_officer→program|lab; program_manager→program; content_editor→global|program; super_admin→global; research_viewer→global|program.
+4. **Append-only `verifications`** ditegakkan di model pada E06, bukan dengan trigger, karena trigger butuh SUPER saat binlog aktif dan umumnya tidak tersedia di shared hosting.
+5. **Fail-fast deployment:** staging/production menolak boot bila APP_DEBUG, LOG_LEVEL=debug, mailer log, cookie tidak Secure, session tidak terenkripsi, atau BFF secret lemah. Default `session.secure` aman di luar local, `session.encrypt` default true.
+6. **CSP** dipasang sebagai `Report-Only` sampai nonce diterapkan (E05); wajib dinaikkan ke enforce sebelum go-live. HSTS menunggu domain final.
+7. Route `welcome` Laravel dihapus.
+
+## Ditunda ke epic terkait (dari review)
+- E03: redaksi log (Monolog processor untuk email/token, `QueryException` tanpa binding), job hanya membawa ID (token dibuat di dalam job), `actor_ref` idempotency = ULID/HMAC, atestasi usia ≥18 (TBD), consent append-only kecuali `withdrawn_at`, `Model::shouldBeStrict()`, `x-nextjs-stale-time` saat logout.
+- E04: test AC04 konkuren dengan proses terpisah + `DatabaseTruncation`; `lockForUpdate()` juga pada hitungan slot.
+- E07: allowlist key `audit_logs.safe_metadata`, indeks operasional (outbox, audit, idempotency), panduan redaksi free text.
+- E08: retensi & anonimisasi (`users.anonymized_at`), gitleaks + `composer audit`/`pnpm audit` di CI.

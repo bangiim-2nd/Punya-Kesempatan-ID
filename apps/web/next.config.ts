@@ -2,6 +2,12 @@ import type { NextConfig } from "next";
 
 /** Header dasar untuk semua halaman (Blueprint v1.1 §16). */
 const securityHeaders = [
+  // CSP: mode Report-Only dulu (tidak memblokir) sampai nonce diterapkan di E05;
+  // naikkan ke Content-Security-Policy sebelum go-live. HSTS menunggu domain final.
+  {
+    key: "Content-Security-Policy-Report-Only",
+    value: "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+  },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -39,8 +45,10 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       { source: "/buka-jalan/paspor/:path*", headers: privateHeaders },
       { source: "/buka-jalan/paspor", headers: privateHeaders },
-      { source: "/buka-jalan/00/konfirmasi", headers: privateHeaders },
-      { source: "/verifikasi-email", headers: privateHeaders },
+      { source: "/buka-jalan/:edition/konfirmasi", headers: privateHeaders },
+      // Halaman bertoken di query string: tanpa Referer sama sekali.
+      { source: "/verifikasi-email", headers: [...privateHeaders, { key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/masuk", headers: [...privateHeaders, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/api/bff/:path*", headers: privateHeaders },
     ];
   },
