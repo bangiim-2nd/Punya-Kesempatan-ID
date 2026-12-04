@@ -9,6 +9,8 @@
  */
 
 use App\Models\User;
+use App\Modules\ActionPlan\Models\ActionPlan;
+use App\Modules\ActionPlan\Models\ProgressUpdate;
 use App\Modules\Catalog\Models\Lab;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\Program;
@@ -107,7 +109,11 @@ function runActions(array $jobs): array
 
     $procs = array_map(function (array $job) use ($base, $env) {
         [$action, $id, $offset, $pause] = $job;
-        $p = new Process([PHP_BINARY, base_path('tests/Support/run-registration-action.php'), $action, $id, (string) ($base + $offset), (string) $pause], base_path(), $env, null, 60);
+        $args = [PHP_BINARY, base_path('tests/Support/run-registration-action.php'), $action, $id, (string) ($base + $offset), (string) $pause];
+        if (isset($job[4])) {
+            $args[] = $job[4]; // actor id (review/submit)
+        }
+        $p = new Process($args, base_path(), $env, null, 60);
         $p->start();
 
         return $p;
@@ -174,3 +180,35 @@ it('membatalkan confirmed sambil mengonfirmasi pending tanpa error', function ()
         ->and($out[0])->toBeIn(['confirmed', 'waitlisted'])
         ->and(Registration::query()->where('lab_id', $lab->id)->where('status', 'confirmed')->count())->toBeLessThanOrEqual(1);
 });
+
+/*
+| Review QA E05/E06 P1: review petugas vs laporan baru peserta. Sebelumnya snapshot
+| REPEATABLE READ basi membuat laporan "selesai" lama terverifikasi padahal laporan
+| terbaru "sedang berjalan" (gagal 3/3 di MySQL).
+*/
+it('tidak memverifikasi laporan yang sudah digantikan laporan baru (AC08 race)', function () {
+    $lab = Lab::query()->create(['program_id' => $this->program->id, 'code' => 'career', 'title' => 'C', 'capacity' => 5, 'status' => 'open']);
+    $participant = User::factory()->create();
+    $reg = Registration::query()->create(['user_id' => $participant->id, 'program_id' => $this->program->id, 'lab_id' => $lab->id, 'status' => 'confirmed']);
+    $passportId = (string) Str::ulid();
+    DB::table('passports')->insert(['id' => $passportId, 'registration_id' => $reg->id, 'status' => 'active']);
+    $officer = User::factory()->create();
+    DB::table('role_assignments')->insert(['id' => (string) Str::ulid(), 'user_id' => $officer->id,
+        'role' => 'follow_up_officer', 'scope_type' => 'program', 'scope_id' => $this->program->id]);
+    $plan = ActionPlan::query()->create([
+        'passport_id' => $passportId, 'version' => 1, 'goal' => 'g', 'action' => 'a', 'status' => 'active', 'progress_status' => 'self_reported_done',
+    ]);
+    $done = ProgressUpdate::query()->create([
+        'action_plan_id' => $plan->id, 'reporter_id' => $participant->id, 'reported_status' => 'self_reported_done', 'submitted_at' => now()->subSecond(),
+    ]);
+
+    runActions([['review', $done->id, 0.0, 300, $officer->id], ['submit', $plan->id, 0.0, 300, $participant->id]]);
+
+    $latestStatus = ProgressUpdate::query()->where('action_plan_id', $plan->id)
+        ->orderByDesc('submitted_at')->orderByDesc('id')->value('reported_status');
+    $verified = DB::table('verifications')->where('decision', 'verified')->exists();
+
+    // Invarian: rencana "verified" HANYA bila laporan terbaru memang "selesai".
+    expect($plan->fresh()->progress_status === 'verified' ? $latestStatus === 'self_reported_done' : true)->toBeTrue()
+        ->and(! $verified || $latestStatus === 'self_reported_done' || $plan->fresh()->progress_status !== 'verified')->toBeTrue();
+})->repeat(5);

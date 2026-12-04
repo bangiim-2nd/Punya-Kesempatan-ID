@@ -10,6 +10,7 @@ use App\Modules\Catalog\Models\Lab;
 use App\Support\Audit\AuditLogger;
 use App\Support\Http\ApiException;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -34,8 +35,13 @@ final class ReviewProgress
         }
 
         return DB::transaction(function () use ($officer, $progressUpdateId, $decision, $reason) {
-            $update = ProgressUpdate::query()->whereKey($progressUpdateId)->firstOrFail();
-            $plan = ActionPlan::query()->whereKey($update->action_plan_id)->lockForUpdate()->firstOrFail();
+            // Semua pembacaan penentu keputusan = LOCKING READ (versi commit terbaru), dengan
+            // urutan rencana → laporan, sama seperti SubmitProgress. Read biasa sebelum lock
+            // menetapkan snapshot REPEATABLE READ yang basi (review QA E05/E06 P1).
+            $planId = ProgressUpdate::query()->whereKey($progressUpdateId)->value('action_plan_id')
+                ?? throw (new ModelNotFoundException)->setModel(ProgressUpdate::class, [$progressUpdateId]);
+            $plan = ActionPlan::query()->whereKey($planId)->lockForUpdate()->firstOrFail();
+            $update = ProgressUpdate::query()->whereKey($progressUpdateId)->lockForUpdate()->firstOrFail();
             $labId = DB::table('passports')
                 ->join('registrations', 'registrations.id', '=', 'passports.registration_id')
                 ->where('passports.id', $plan->passport_id)
@@ -50,9 +56,9 @@ final class ReviewProgress
             }
 
             $latest = ProgressUpdate::query()->where('action_plan_id', $plan->id)
-                ->orderByDesc('submitted_at')->orderByDesc('id')->value('id');
+                ->orderByDesc('submitted_at')->orderByDesc('id')->lockForUpdate()->value('id');
             $current = Verification::query()->where('progress_update_id', $update->id)
-                ->orderByDesc('verified_at')->orderByDesc('id')->value('decision');
+                ->orderByDesc('verified_at')->orderByDesc('id')->lockForUpdate()->value('decision');
 
             if ($decision === 'revoked') {
                 if ($current !== 'verified') {
@@ -70,10 +76,10 @@ final class ReviewProgress
                 'verified_at' => now(),
             ]);
 
-            $plan->forceFill(['progress_status' => match ($decision) {
-                'verified' => 'verified',
-                default => 'needs_revision',
-            }])->save();
+            // Versi yang sudah digantikan mempertahankan status historisnya (QA M3).
+            if ($plan->status === 'active') {
+                $plan->forceFill(['progress_status' => $decision === 'verified' ? 'verified' : 'needs_revision'])->save();
+            }
 
             $this->audit->record($officer->id, 'progress.'.$decision, 'progress_update', $update->id, [
                 'status' => $decision,

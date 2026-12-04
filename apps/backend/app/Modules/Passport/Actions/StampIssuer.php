@@ -38,9 +38,11 @@ final class StampIssuer
                 return null; // paspor ditutup (registrasi batal) → tidak ada stempel baru
             }
 
+            // Satu stempel per KODE misi lintas rule_version (review QA P3).
             $existing = PassportStamp::query()
                 ->where('passport_id', $passport->id)
-                ->where('mission_definition_id', $mission->id)
+                ->whereIn('mission_definition_id', MissionDefinition::query()
+                    ->where('product_id', $mission->product_id)->where('code', $mission->code)->select('id'))
                 ->lockForUpdate()
                 ->first();
 

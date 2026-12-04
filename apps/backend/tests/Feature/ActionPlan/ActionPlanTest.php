@@ -152,7 +152,9 @@ it('rencana versi baru tidak mewarisi verifikasi lama (AC08)', function () {
     postProgress($v1, 'self_reported_done');
     app(ReviewProgress::class)(officerFor($this->lab), ProgressUpdate::query()->value('id'), 'verified');
 
-    $v2 = postPlan(['goal' => 'Tujuan baru'])->assertCreated()->assertJsonPath('data.version', 2)->json('data');
+    postPlan(['goal' => 'Tujuan baru'])->assertCreated()->assertJsonPath('data.version', 2);
+    app('auth')->forgetGuards();
+    $v2 = $this->getJson("/api/v1/me/passports/{$this->passport->id}/action-plans", bffHeaders($this->token))->json('data.0');
 
     expect($v2['progress_status'])->toBe('not_started')
         ->and($v2['updates'])->toBe([])
@@ -195,4 +197,12 @@ it('needs_revision memungkinkan peserta melapor lagi', function () {
     app('auth')->forgetGuards();
     $rows = $this->getJson("/api/v1/me/passports/{$this->passport->id}/action-plans", bffHeaders($this->token))->json('data.0.updates');
     expect($rows[1]['review'])->toBe(['decision' => 'needs_revision', 'reason' => 'Lampirkan konfirmasi mentor.']);
+});
+
+it('tidak menyimpan isi rencana (free text) di tabel idempotency (P2)', function () {
+    postPlan(['goal' => 'Rahasia-Tujuan-X', 'barrier' => 'Hambatan-Sensitif-Y'])->assertCreated()
+        ->assertJsonMissingPath('data.goal');
+
+    $stored = DB::table('idempotency_keys')->pluck('response_body')->implode(' ');
+    expect($stored)->not->toContain('Rahasia-Tujuan-X')->not->toContain('Hambatan-Sensitif-Y');
 });

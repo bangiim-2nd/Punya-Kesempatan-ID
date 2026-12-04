@@ -2,6 +2,7 @@
 
 namespace App\Modules\FollowUp\Actions;
 
+use App\Models\User;
 use App\Modules\FollowUp\Models\FollowUp;
 use App\Modules\FollowUp\Support\CheckpointSchedule;
 use App\Modules\Identity\Services\ConsentService;
@@ -37,8 +38,8 @@ final class ScheduleFollowUps
             ->get(['passports.id as passport_id', 'programs.starts_at', 'users.id as user_id']);
 
         foreach ($rows as $row) {
-            $optedIn = DB::table('consents')->where('user_id', $row->user_id)
-                ->where('purpose', 'follow_up')->whereNull('withdrawn_at')->exists();
+            $user = User::query()->find($row->user_id);
+            $optedIn = $user !== null && $this->consents->hasActive($user, 'follow_up'); // satu sumber aturan consent
 
             foreach (CheckpointSchedule::dates(CarbonImmutable::parse($row->starts_at, 'UTC')) as $days => $date) {
                 $dueAt = CarbonImmutable::parse("{$date} 09:00", $tz)->utc();
@@ -57,7 +58,8 @@ final class ScheduleFollowUps
                 }
 
                 $updates = [];
-                if ($existing->status === 'scheduled' && ! $existing->due_at->equalTo($dueAt)) {
+                // Checkpoint yang belum ditanggapi ikut digeser bila jadwal berubah (QA M1).
+                if (in_array($existing->status, ['scheduled', 'opted_out'], true) && ! $existing->due_at->equalTo($dueAt)) {
                     $updates['due_at'] = $dueAt;
                 }
                 if ($existing->status === 'opted_out' && $optedIn && $dueAt->isFuture()) {

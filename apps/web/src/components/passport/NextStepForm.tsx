@@ -46,7 +46,8 @@ export function NextStepForm({
     setBusy(false);
 
     if (!res.ok) {
-      if (res.status === 422) key.current = null;
+      // Kunci baru untuk kiriman berikutnya kecuali galat jaringan (QA M6).
+      if (res.status !== 0) key.current = null;
       setErrors({ message: res.message, fields: res.fields });
       requestAnimationFrame(() => {
         const first = ORDER.find((k) => res.fields[k]);

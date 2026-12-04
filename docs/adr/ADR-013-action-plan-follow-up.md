@@ -36,3 +36,32 @@
 - Bentuk bukti verifikasi (`evidence_ref`): saat ini tidak ada unggahan (§8.4: tidak meminta CV/KTP). Dibahas bersama E07.
 - Penugasan petugas per peserta (`follow_ups.assigned_to`) dan antrean review dikerjakan di Admin E07.
 - Definisi milestone VOP (§15, TBD) diperlukan sebelum laporan VOP (E07).
+
+## Addendum 2026-12-05: hasil review bj-qa & bj-privacy-guard (E05+E06)
+Diperbaiki:
+- **QA P1 (race AC08):** `ReviewProgress` memakai *locking read* untuk semua pembacaan penentu keputusan, dengan urutan rencana → laporan. Ada test konkurensi multi-proses; kode lama gagal 0/5, kode baru lulus 5/5.
+- **Privacy P1 / QA P2:** pembatalan registrasi menghentikan checkpoint dan membatalkan email pengingat yang masih antre. Pengingat dan template juga memeriksa paspor aktif + registrasi confirmed saat kirim.
+- **Privacy P2:** respons `POST action-plans` dibuat minimal (id/versi/status), sehingga tidak ada free text di `idempotency_keys`.
+- **QA P3:** stempel dan daftar misi dicocokkan per **kode** misi lintas `rule_version` (satu stempel per kode).
+- **QA P4:** respons checkpoint saat rencana sudah verified dicatat `responded` tanpa laporan baru.
+- **MINOR:**
+  - checkpoint `opted_out` ikut digeser saat jadwal berubah;
+  - `verified_at` kini tersimpan sampai mikrodetik;
+  - revoke pada versi lama tidak mengubah status historisnya;
+  - pesan "perlu perbaikan" hanya dari laporan terbaru;
+  - kunci idempotency dipertahankan saat galat jaringan;
+  - opt-in ulang kembali menerima pengingat (event_key memuat id consent);
+  - aturan consent dipusatkan di `hasActive`;
+  - kunci audit `path` dihapus.
+
+Ditunda ke E07/E08 atau keputusan PO:
+- Tautan berhenti satu klik dan `List-Unsubscribe` di email pengingat.
+- `verifications.reason` terstruktur, dan scope review per assignment (`assigned_to`).
+- Super Admin pada `RevokeStamp` (break-glass).
+- Kebijakan re-award setelah revoke ber-alasan tertentu (`duplicate_account`).
+- Listener stempel dengan retry/rekonsiliasi.
+- `absent` belakangan tidak mencabut Connect.
+- Hak review untuk fasilitator (blueprint "fasilitator atau petugas").
+- Cache katalog di batas tengah malam.
+- Pemilih multi-paspor.
+- AC14 e2e (Playwright/axe).

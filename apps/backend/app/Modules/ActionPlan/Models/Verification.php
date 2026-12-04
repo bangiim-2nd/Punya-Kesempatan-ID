@@ -26,6 +26,9 @@ class Verification extends Model
 
     public $timestamps = false;
 
+    /** Simpan mikrodetik — kolom TIMESTAMP(6); urutan keputusan dalam detik yang sama (AC12). */
+    protected $dateFormat = 'Y-m-d H:i:s.u';
+
     protected $guarded = ['id'];
 
     protected function casts(): array

@@ -34,7 +34,11 @@ final class RespondFollowUp
                 if ($plan === null) {
                     throw ApiException::stateConflict('Simpan rencana My Next Step terlebih dahulu.');
                 }
-                ($this->submit)($user, $plan, $status, $note);
+                // Rencana sudah terverifikasi: checkpoint cukup dicatat ditanggapi — tidak ada
+                // laporan baru yang bisa "membatalkan" verifikasi (review QA P4).
+                if ($plan->progress_status !== 'verified') {
+                    ($this->submit)($user, $plan, $status, $note);
+                }
             }
 
             $locked->forceFill([

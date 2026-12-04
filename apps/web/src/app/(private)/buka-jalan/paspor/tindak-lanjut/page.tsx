@@ -127,7 +127,8 @@ function suggestedDue(): string {
 
 function ActivePlan({ plan }: { plan: ActionPlanView }) {
   const label = PROGRESS_LABEL[plan.progress_status];
-  const lastReview = plan.updates.find((u) => u.review)?.review ?? null;
+  // Hanya keputusan atas laporan TERBARU yang relevan (review QA M4).
+  const lastReview = plan.updates[0]?.review ?? null;
 
   return (
     <section aria-labelledby="active-plan-title" className="grid gap-4 rounded-[18px] border border-line bg-paper p-5 sm:p-6">

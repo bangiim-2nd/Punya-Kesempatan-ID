@@ -13,6 +13,7 @@ use App\Modules\Identity\Models\RoleAssignment;
 use App\Modules\Participation\Actions\RecordAttendance;
 use App\Modules\Passport\Actions\RevokeStamp;
 use App\Modules\Passport\Actions\StampIssuer;
+use App\Modules\Passport\Models\MissionDefinition;
 use App\Modules\Passport\Models\Passport;
 use App\Modules\Passport\Models\PassportStamp;
 use App\Modules\Registration\Models\Registration;
@@ -230,4 +231,26 @@ it('tidak menyediakan peringkat atau data peserta lain di respons paspor', funct
 
     $json = json_encode(showPassport($passport->id, $token)->json());
     expect($json)->not->toContain('rank')->not->toContain('leaderboard')->not->toContain('email'); // bj-guardrail-ignore: test memastikan TIDAK ada ranking
+});
+
+it('tetap menghitung stempel saat rule_version baru ditambahkan (review QA P3)', function () {
+    MissionDefinition::query()->create([
+        'product_id' => Product::query()->value('id'), 'code' => 'explore', 'stamp_label' => 'Explorer', 'rule_version' => 2,
+    ]);
+    [, , $passport, $token] = passportFixture($this->lab);
+
+    putPath($passport->id, $token, 'career');
+    putPath($passport->id, $token, 'skill');
+
+    showPassport($passport->id, $token)->assertJsonPath('data.progress.stamps', 1)->assertJsonPath('data.missions.0.awarded', true);
+    expect(collect(showPassport($passport->id, $token)->json('data.missions'))->pluck('code')->all())->toBe(['explore', 'connect', 'start'])
+        ->and(PassportStamp::query()->where('passport_id', $passport->id)->count())->toBe(1);
+});
+
+it('menyembunyikan daftar misi paspor orang lain (AC06)', function () {
+    [, , $passportA] = passportFixture($this->lab);
+    [, , , $tokenB] = passportFixture($this->lab);
+    app('auth')->forgetGuards();
+
+    $this->getJson("/api/v1/me/passports/{$passportA->id}/missions", bffHeaders($tokenB))->assertNotFound();
 });

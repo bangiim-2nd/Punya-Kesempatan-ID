@@ -35,6 +35,8 @@ export function ProgressReportForm({ planId }: { planId: string }) {
     setBusy(true);
     const res = await bffPost(`me/action-plans/${planId}/progress`, { reported_status: status, note: note || null }, { idempotencyKey: key.current });
     setBusy(false);
+    // Galat jaringan → pertahankan kunci agar coba-ulang tidak menggandakan laporan (QA M6).
+    if (!res.ok && res.status === 0) return setMsg({ tone: "error", text: res.message });
     key.current = null;
     if (!res.ok) return setMsg({ tone: "error", text: res.message });
 

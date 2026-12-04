@@ -5,6 +5,7 @@
  */
 
 use App\Models\User;
+use App\Modules\ActionPlan\Models\ActionPlan;
 use App\Modules\Catalog\Models\Lab;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\Program;
@@ -12,6 +13,7 @@ use App\Modules\FollowUp\Models\FollowUp;
 use App\Modules\Identity\Services\ConsentService;
 use App\Modules\Notification\Mail\RegistrationStatusMail;
 use App\Modules\Passport\Models\Passport;
+use App\Modules\Registration\Actions\CancelRegistration;
 use App\Modules\Registration\Models\Registration;
 use Carbon\CarbonImmutable;
 use Database\Seeders\BukaJalanSeeder;
@@ -169,4 +171,79 @@ it('menyembunyikan checkpoint orang lain (AC06)', function () {
     app('auth')->forgetGuards();
     $this->getJson("/api/v1/me/passports/{$this->passport->id}/follow-ups", bffHeaders($intruder))->assertNotFound();
     respond(FollowUp::query()->value('id'), 'skip', $intruder)->assertNotFound();
+});
+
+// ---------------------------------------------- review privacy E05/E06 ----
+
+it('menghentikan checkpoint dan membatalkan pengingat antre saat registrasi dibatalkan (P1)', function () {
+    $this->consents->grant($this->user, 'follow_up');
+    $this->artisan('followups:schedule');
+    $this->travelTo(CarbonImmutable::parse('2026-12-26 10:00', 'Asia/Jakarta'));
+    $this->artisan('followups:remind'); // antre
+
+    // Pembatalan langsung lewat action (program sudah lewat dalam skenario waktu ini).
+    $this->program->forceFill(['starts_at' => now()->addDay()])->save();
+    app(CancelRegistration::class)($this->passport->registration_id);
+    $this->artisan('outbox:dispatch');
+
+    // Email resmi "Pendaftaran dibatalkan" boleh terkirim; pengingat tindak lanjut TIDAK.
+    Mail::assertNotSent(RegistrationStatusMail::class, fn ($m) => str_starts_with($m->subjectLine, 'Cek langkahmu'));
+    expect(FollowUp::query()->where('status', 'scheduled')->count())->toBe(0)
+        ->and(DB::table('notification_outbox')->where('template', 'followup.reminder')->value('last_error_code'))->toBe('REGISTRATION_CANCELLED');
+
+    $this->travelTo(CarbonImmutable::parse('2027-01-18 10:00', 'Asia/Jakarta'));
+    $this->artisan('followups:schedule');
+    $this->artisan('followups:remind');
+    expect(DB::table('notification_outbox')->where('template', 'followup.reminder')->count())->toBe(1);
+});
+
+it('tidak mengirim pengingat untuk paspor yang ditutup meski checkpoint masih scheduled', function () {
+    $this->consents->grant($this->user, 'follow_up');
+    $this->artisan('followups:schedule');
+    $this->passport->forceFill(['status' => 'closed'])->save(); // data lama/inkonsisten
+    $this->travelTo(CarbonImmutable::parse('2026-12-26 10:00', 'Asia/Jakarta'));
+
+    $this->artisan('followups:remind');
+
+    expect(DB::table('notification_outbox')->count())->toBe(0);
+});
+
+it('mengirim pengingat lagi setelah opt-out lalu opt-in ulang (MINOR 4)', function () {
+    $this->consents->grant($this->user, 'follow_up');
+    $this->artisan('followups:schedule');
+    $this->travelTo(CarbonImmutable::parse('2026-12-26 10:00', 'Asia/Jakarta'));
+    $this->artisan('followups:remind');
+    $this->consents->withdraw($this->user, 'follow_up');
+
+    $this->consents->grant($this->user, 'follow_up');
+    FollowUp::query()->where('checkpoint_days', 7)->update(['status' => 'scheduled']); // D+7 dibuka manual (masih dalam 14 hari)
+    $this->artisan('followups:remind');
+    $this->artisan('outbox:dispatch');
+
+    expect(DB::table('notification_outbox')->where('template', 'followup.reminder')->count())->toBe(2);
+    Mail::assertSentCount(1);
+});
+
+it('menerima respons checkpoint setelah rencana terverifikasi tanpa laporan baru (review QA P4)', function () {
+    $this->consents->grant($this->user, 'follow_up');
+    $this->artisan('followups:schedule');
+    $plan = ActionPlan::query()->create([
+        'passport_id' => $this->passport->id, 'version' => 1, 'goal' => 'g', 'action' => 'a', 'status' => 'active', 'progress_status' => 'verified',
+    ]);
+    $this->travelTo(CarbonImmutable::parse('2026-12-26 10:00', 'Asia/Jakarta'));
+
+    respond(FollowUp::query()->where('checkpoint_days', 7)->value('id'), 'self_reported_done', sessionFor($this->user))
+        ->assertOk()->assertJsonPath('data.status', 'responded');
+
+    expect(DB::table('progress_updates')->where('action_plan_id', $plan->id)->count())->toBe(0)
+        ->and($plan->fresh()->progress_status)->toBe('verified');
+});
+
+it('menggeser juga checkpoint opted_out saat jadwal program berubah (review QA M1)', function () {
+    $this->artisan('followups:schedule'); // tanpa consent → opted_out
+    $this->program->forceFill(['starts_at' => CarbonImmutable::parse('2027-01-09 09:00', 'Asia/Jakarta')->utc()])->save();
+
+    $this->artisan('followups:schedule');
+
+    expect(wibDates($this->passport)[7])->toBe('2027-01-16 09:00');
 });

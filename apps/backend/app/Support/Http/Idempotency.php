@@ -19,8 +19,9 @@ use Symfony\Component\HttpFoundation\Response;
  * - Kunci sama + payload sama → respons tersimpan diputar ulang (tanpa efek ganda).
  * - Kunci sama + payload beda → 409 IDEMPOTENCY_MISMATCH.
  * - Hanya respons < 500 (selain 429) yang disimpan, selama ttl_hours.
- * Body yang disimpan hanya untuk route yang memakai middleware ini dan tidak
- * boleh memuat data pribadi (route registrasi/cancel membalas status saja).
+ * Body yang disimpan hanya untuk route yang memakai middleware ini dan TIDAK BOLEH
+ * memuat data pribadi/free text — route ber-idempotency wajib membalas ID & status saja
+ * (registrasi, cancel, action-plans, progress, follow-up responses, path).
  *
  * Pemakaian: ->middleware('idempotency') (opsional) atau 'idempotency:required'.
  */

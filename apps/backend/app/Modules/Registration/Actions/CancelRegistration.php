@@ -9,6 +9,7 @@ use App\Modules\Registration\Models\Registration;
 use App\Modules\Registration\Support\LabLock;
 use App\Modules\Registration\Support\RegistrationStateMachine;
 use App\Support\Http\ApiException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Pembatalan oleh peserta (owner). Melepaskan tempat dan — bila dikonfigurasi —
@@ -40,6 +41,19 @@ final class CancelRegistration
 
             $reg->forceFill(['status' => Registration::CANCELLED, 'cancelled_at' => now()])->save();
             Passport::query()->where('registration_id', $reg->id)->update(['status' => 'closed']);
+
+            // Tindak lanjut berhenti bersama registrasi (review privacy E05/E06 P1): checkpoint
+            // tidak lagi dijadwalkan & email pengingat yang masih antre dibatalkan.
+            $followUpIds = DB::table('follow_ups')
+                ->whereIn('passport_id', Passport::query()->where('registration_id', $reg->id)->select('id'))
+                ->where('status', 'scheduled')
+                ->pluck('id');
+            DB::table('follow_ups')->whereIn('id', $followUpIds)->update(['status' => 'opted_out']);
+            DB::table('notification_outbox')
+                ->where('template', 'followup.reminder')
+                ->whereIn('subject_id', $followUpIds)
+                ->where('status', 'pending')
+                ->update(['status' => 'failed', 'last_error_code' => 'REGISTRATION_CANCELLED']);
 
             $this->outbox->enqueue($reg->user()->firstOrFail(), 'registration.cancelled', "registration.cancelled:{$reg->id}", $reg->id);
 

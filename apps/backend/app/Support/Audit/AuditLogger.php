@@ -16,7 +16,7 @@ final class AuditLogger
 {
     private const ALLOWED_KEYS = [
         'mission', 'session_key', 'status', 'previous_status', 'confirm_connect',
-        'reason_code', 'path', 'previous_path', 'source_type', 'role', 'scope_type',
+        'reason_code', 'source_type', 'role', 'scope_type',
     ];
 
     /** @param  array<string, scalar|null>  $metadata */

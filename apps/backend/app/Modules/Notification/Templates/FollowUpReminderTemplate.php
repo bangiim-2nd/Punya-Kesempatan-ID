@@ -21,8 +21,12 @@ final class FollowUpReminderTemplate implements OutboxTemplate
 
     public function build(User $recipient, ?string $subjectId = null): Mailable
     {
-        $followUp = FollowUp::query()->whereKey((string) $subjectId)->first();
+        $followUp = FollowUp::query()->whereKey((string) $subjectId)
+            ->whereHas('passport', fn ($q) => $q->where('status', 'active')
+                ->whereHas('registration', fn ($r) => $r->where('status', 'confirmed')->where('user_id', $recipient->id)))
+            ->first();
 
+        // Cek ulang saat kirim: checkpoint aktif, paspor aktif/registrasi confirmed, consent aktif.
         if ($followUp === null || $followUp->status !== 'scheduled' || ! $this->consents->hasActive($recipient, 'follow_up')) {
             throw new NotificationNoLongerRelevant('Pengingat tidak lagi relevan.');
         }

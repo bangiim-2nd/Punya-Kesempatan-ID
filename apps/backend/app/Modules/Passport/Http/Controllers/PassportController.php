@@ -2,6 +2,7 @@
 
 namespace App\Modules\Passport\Http\Controllers;
 
+use App\Modules\Catalog\Models\Product;
 use App\Modules\Passport\Actions\SelectPath;
 use App\Modules\Passport\Models\MissionDefinition;
 use App\Modules\Passport\Models\Passport;
@@ -93,19 +94,26 @@ class PassportController extends Controller
     /** @return list<array<string, mixed>> */
     private function missionList(Passport $passport): array
     {
+        // Cocokkan per KODE misi (lintas rule_version), bukan per id definisi (review QA P3).
         $stamps = PassportStamp::query()
-            ->where('passport_id', $passport->id)
-            ->whereNull('revoked_at')
-            ->get()
-            ->keyBy('mission_definition_id');
+            ->join('mission_definitions', 'mission_definitions.id', '=', 'passport_stamps.mission_definition_id')
+            ->where('passport_stamps.passport_id', $passport->id)
+            ->whereNull('passport_stamps.revoked_at')
+            ->orderBy('passport_stamps.awarded_at')
+            ->get(['passport_stamps.*', 'mission_definitions.code as mission_code'])
+            ->keyBy('mission_code');
+
+        $productId = Product::query()->where('slug', Product::SLUG)->value('id');
 
         return MissionDefinition::query()
+            ->where('product_id', $productId)
             ->whereIn('code', MissionDefinition::CODES)
             ->orderByRaw("FIELD(code, 'explore', 'connect', 'start')")
+            ->orderByDesc('rule_version') // versi tertinggi per kode untuk label
             ->get()
             ->unique('code')
             ->map(function (MissionDefinition $m) use ($stamps) {
-                $stamp = $stamps->get($m->id);
+                $stamp = $stamps->get($m->code);
 
                 return [
                     'code' => $m->code,

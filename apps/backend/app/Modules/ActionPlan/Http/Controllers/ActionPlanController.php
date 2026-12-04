@@ -52,7 +52,14 @@ class ActionPlanController extends Controller
 
         $plan = $save($passport, $data);
 
-        return response()->json(['data' => $this->present($plan->load('progressUpdates.verifications'))], 201);
+        // Respons MINIMAL tanpa free text: route ini memakai Idempotency yang menyimpan body
+        // 24 jam (review privacy E05/E06 P2). Isi rencana dibaca ulang via GET.
+        return response()->json(['data' => [
+            'id' => $plan->id,
+            'version' => $plan->version,
+            'status' => $plan->status,
+            'progress_status' => $plan->progress_status,
+        ]], 201);
     }
 
     public function progress(Request $request, string $planId, SubmitProgress $submit): JsonResponse
