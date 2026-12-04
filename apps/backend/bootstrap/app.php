@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\HandleInertiaRequests;
+use App\Modules\Admin\Http\Middleware\RequireStaff;
 use App\Modules\Identity\Http\Middleware\VerifyBffRequest;
 use App\Support\Http\ApiErrorRenderer;
 use App\Support\Http\Idempotency;
@@ -23,7 +25,11 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(AssignRequestId::class);
-        $middleware->alias(['idempotency' => Idempotency::class]);
+        $middleware->alias(['idempotency' => Idempotency::class, 'staff' => RequireStaff::class]);
+        $middleware->web(append: [HandleInertiaRequests::class]);
+        // Tamu yang membuka halaman admin terlindung → halaman masuk admin.
+        $middleware->redirectGuestsTo(fn () => route('admin.login'));
+        $middleware->redirectUsersTo(fn () => route('admin.dashboard'));
 
         // Verifikasi BFF WAJIB berjalan sebelum guard peserta membaca X-Session-Ref.
         // Tanpa ini, prioritas bawaan menjalankan Authenticate lebih dulu.

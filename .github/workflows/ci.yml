@@ -87,5 +87,7 @@ jobs:
         run: pnpm --filter web typecheck
       - name: Test (Vitest — BFF)
         run: pnpm --filter web test
+      - name: Admin Center (Inertia) typecheck & build
+        run: pnpm --filter backend-admin typecheck && pnpm --filter backend-admin build
       - name: Build
         run: pnpm --filter web build

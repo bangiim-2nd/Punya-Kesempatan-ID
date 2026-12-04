@@ -1,7 +1,5 @@
 <?php
 
-use Illuminate\Support\Str;
-
 return [
 
     /*
@@ -127,10 +125,8 @@ return [
     |
     */
 
-    'cookie' => env(
-        'SESSION_COOKIE',
-        Str::slug((string) env('APP_NAME', 'laravel')).'-session'
-    ),
+    // Session ini hanya untuk staf Admin Center; sesi peserta dikelola BFF (ADR-003/010).
+    'cookie' => env('SESSION_COOKIE', 'bj_admin_session'),
 
     /*
     |--------------------------------------------------------------------------

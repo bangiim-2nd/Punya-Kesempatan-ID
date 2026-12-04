@@ -115,6 +115,7 @@ final class OutboxDispatcher
             'auth.login_link' => AuthLinkTemplate::loginLink($this->tokens),
             'auth.verify_email' => AuthLinkTemplate::verifyEmail($this->tokens),
             'auth.password_reset' => AuthLinkTemplate::passwordReset($this->tokens),
+            'staff.invite' => AuthLinkTemplate::staffInvite($this->tokens),
             'registration.confirmed', 'registration.waitlisted', 'registration.promoted',
             'registration.cancelled' => new RegistrationStatusTemplate(substr($name, strlen('registration.'))),
             'followup.reminder' => app(FollowUpReminderTemplate::class),

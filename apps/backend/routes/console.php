@@ -1,12 +1,18 @@
 <?php
 
+use App\Models\User;
 use App\Modules\FollowUp\Actions\ScheduleFollowUps;
 use App\Modules\FollowUp\Actions\SendFollowUpReminders;
+use App\Modules\Identity\Models\RoleAssignment;
 use App\Modules\Notification\Services\OutboxDispatcher;
+use App\Modules\Notification\Services\OutboxWriter;
 use App\Modules\Registration\Actions\ExpirePendingRegistrations;
+use App\Support\Audit\AuditLogger;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Str;
 
 /*
 | Scheduler wajib berjalan tiap menit di server (Blueprint §17):
@@ -41,6 +47,34 @@ Artisan::command('followups:schedule', function (ScheduleFollowUps $schedule) {
 Artisan::command('followups:remind', function (SendFollowUpReminders $remind) {
     $this->info('Pengingat tindak lanjut diantrekan: '.$remind().'.');
 })->purpose('Antrekan pengingat checkpoint yang jatuh tempo (hanya consent follow_up aktif)');
+
+/*
+| Undang staf Admin Center. Role ter-scope dicek CHECK constraint (matriks ADR-009).
+| Perubahan role berikutnya lewat Admin "Access & Privacy" (diaudit).
+*/
+Artisan::command('staff:invite {email} {name} {role} {scope_type=global} {scope_id?}', function (string $email, string $name, string $role, string $scope_type, ?string $scope_id = null) {
+    $user = User::query()->where('normalized_email', User::normalizeEmail($email))->first();
+    if ($user === null) {
+        $user = new User(['name' => $name, 'email' => $email]);
+        $user->forceFill(['status' => 'active'])->save();
+    }
+
+    try {
+        $assignment = RoleAssignment::query()->firstOrCreate([
+            'user_id' => $user->id, 'role' => $role, 'scope_type' => $scope_type, 'scope_id' => $scope_type === 'global' ? null : $scope_id,
+        ]);
+    } catch (QueryException) {
+        $this->error('Kombinasi role/scope tidak sah (lihat ADR-009).');
+
+        return 1;
+    }
+
+    app(AuditLogger::class)->record(null, 'role.assigned', 'role_assignment', $assignment->id, ['role' => $role, 'scope_type' => $scope_type]);
+    app(OutboxWriter::class)->enqueue($user, 'staff.invite', 'staff.invite:'.$user->id.':'.Str::ulid());
+    $this->info("Undangan staf diantrekan ({$role}/{$scope_type}). Jalankan outbox:dispatch untuk mengirim.");
+
+    return 0;
+})->purpose('Undang staf Admin Center dengan role ter-scope');
 
 Schedule::command('followups:schedule')->hourly()->withoutOverlapping();
 Schedule::command('followups:remind')->hourlyAt(5)->withoutOverlapping();

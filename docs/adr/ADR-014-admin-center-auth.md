@@ -1,0 +1,27 @@
+# ADR-014: Admin Center — session staf terpisah + MFA TOTP (E07-a)
+
+- Status: Proposed
+- Tanggal: 2026-12-05
+- Sumber: Blueprint Buka Jalan v1.1 §5 ("Admin memakai session Laravel terpisah dengan MFA staf"), §9, §14, §16; ADR-002, ADR-003, ADR-010
+
+## Keputusan
+- **Stack:** Admin Center berupa Laravel + **Inertia + React** (TypeScript, Tailwind 4, token `@bukajalan/design-tokens`), dilayani di `/admin` pada backend (target `admin.punyakesempatan.id`). Tidak ada font atau aset pihak ketiga; plugin font bawaan Laravel (bunny.net) dihapus.
+- **Session terpisah:** guard `staff` memakai session Laravel dengan cookie `bj_admin_session` (HttpOnly, SameSite=Lax, Secure di production). Session ini tidak memberi akses ke API peserta, yang tetap memakai BFF + `bj_sid`. Guard default backend = `staff`, sehingga `sessions.user_id` terisi dan sesi staf dapat dicabut.
+- **Siapa staf:** akun aktif yang memiliki minimal satu `role_assignments`. Bila role dicabut, staf dikeluarkan pada request berikutnya. Login staf **selalu** sandi + MFA, tidak terpengaruh `BJ_LOGIN_METHOD`.
+- **Sandi staf:** minimal 12 karakter dengan huruf besar, huruf kecil, dan angka. Diatur lewat tautan undangan sekali pakai (token hash, 30 menit, di fragment `#t=`, dikonsumsi via POST). Mengatur sandi mencabut sesi staf lama.
+- **MFA TOTP:** RFC 6238 (SHA1, 30 detik, 6 digit), diimplementasikan langsung dan diuji dengan vektor RFC Appendix B.
+  - Secret disimpan terenkripsi dan baru aktif setelah dikonfirmasi.
+  - Toleransi ±1 langkah; `last_used_step` mencegah replay.
+  - 8 kode pemulihan, disimpan hash, sekali pakai, dan ditampilkan sekali.
+  - Tanpa SMS.
+- **Alur:** masuk (sandi) → `/admin/mfa` (aktivasi bila belum, tantangan bila sudah) → Admin Center. Session diregenerasi setiap kali hak meningkat.
+- **Rate limit:** 5 percobaan sandi per email+IP per 10 menit dan 5 percobaan MFA per akun per 10 menit, dengan pesan error yang identik.
+- **Undangan staf:** `php artisan staff:invite {email} {nama} {role} {scope_type} {scope_id?}`. Matriks role × scope dijaga CHECK constraint (ADR-009). Perubahan role diaudit (`role.assigned`), dan email undangan dikirim lewat outbox.
+- **Audit:** `staff.mfa_enrolled`, `staff.login`, `staff.password_set`, `role.assigned`.
+- **Respons admin:** `Cache-Control: no-store`, `X-Robots-Tag: noindex`, `X-Frame-Options: DENY`, dan `<meta robots noindex>`.
+- **Data yang dibagikan ke semua halaman (Inertia shared props):** hanya nama staf + role ter-scope (tanpa email).
+
+## Pertanyaan terbuka
+- Reset MFA staf yang kehilangan ponsel dan kode pemulihan: prosedur break-glass oleh dua super admin + audit (E07-b/E08).
+- Durasi session staf (saat ini 120 menit, idle) dan re-autentikasi untuk aksi sensitif (ekspor).
+- WebAuthn/passkey sebagai opsi MFA tambahan (pasca-pilot).

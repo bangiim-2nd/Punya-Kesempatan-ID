@@ -16,7 +16,7 @@ return [
     */
 
     'defaults' => [
-        'guard' => env('AUTH_GUARD', 'web'),
+        'guard' => env('AUTH_GUARD', 'staff'), // session Laravel = staf; peserta selalu via auth:participant
         'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
     ],
 
@@ -44,6 +44,12 @@ return [
         ],
 
         // Peserta: sesi opaque yang dipegang BFF (ADR-003). Lihat IdentityServiceProvider.
+        // Staf Admin Center: session Laravel terpisah (cookie bj_admin_session) + MFA wajib (§5, §16).
+        'staff' => [
+            'driver' => 'session',
+            'provider' => 'users',
+        ],
+
         'participant' => [
             'driver' => 'bj-session',
             'provider' => 'users',

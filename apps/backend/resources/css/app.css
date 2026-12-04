@@ -1,9 +1,30 @@
-@import 'tailwindcss';
+@import "tailwindcss";
+@import "@bukajalan/design-tokens/tokens.css";
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
+@source "../views";
+@source "../js";
 
-@theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+@theme inline {
+  --color-ink: var(--bj-ink);
+  --color-muted: var(--bj-muted);
+  --color-orange: var(--bj-orange);
+  --color-deep: var(--bj-deep);
+  --color-cream: var(--bj-cream);
+  --color-paper: var(--bj-paper);
+  --color-line: var(--bj-line);
+  --color-green: var(--bj-green);
+  --color-blue: var(--bj-blue);
+  --color-purple: var(--bj-purple);
+  --radius-bj: var(--bj-radius);
+  --font-sans: var(--bj-font);
+}
+
+body {
+  background: var(--bj-cream);
+  color: var(--bj-ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--bj-blue);
+  outline-offset: 2px;
 }

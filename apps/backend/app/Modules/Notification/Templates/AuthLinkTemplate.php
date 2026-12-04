@@ -31,6 +31,7 @@ final class AuthLinkTemplate implements OutboxTemplate
         private string $intro,
         private string $actionLabel,
         private string $ignoreNote,
+        private ?string $baseUrl = null, // default portal peserta; undangan staf → Admin Center
     ) {}
 
     public static function loginLink(TokenService $tokens): self
@@ -60,6 +61,17 @@ final class AuthLinkTemplate implements OutboxTemplate
             'Jika kamu tidak meminta email ini, abaikan saja — kata sandimu tidak berubah.');
     }
 
+    /** Undangan staf: atur sandi Admin Center (MFA wajib setelahnya). */
+    public static function staffInvite(TokenService $tokens): self
+    {
+        return new self($tokens, 'password_reset', '/admin/atur-sandi',
+            'Undangan Admin Center Buka Jalan',
+            'Kamu ditambahkan sebagai staf Admin Center Buka Jalan. Atur kata sandi, lalu aktifkan verifikasi dua langkah (aplikasi authenticator) saat pertama masuk.',
+            'Atur kata sandi staf',
+            'Jika kamu tidak mengharapkan undangan ini, abaikan email ini dan hubungi penyelenggara.',
+            rtrim((string) config('app.url'), '/'));
+    }
+
     public function build(User $recipient, ?string $subjectId = null): Mailable
     {
         $details = [];
@@ -84,7 +96,7 @@ final class AuthLinkTemplate implements OutboxTemplate
         }
 
         $token = $this->tokens->issue($recipient, $this->purpose, $this->purpose === 'verify_email' ? $subjectId : null);
-        $base = rtrim((string) config('bukajalan.portal_url'), '/');
+        $base = $this->baseUrl ?? rtrim((string) config('bukajalan.portal_url'), '/');
 
         return (new AuthLinkMail(
             subjectLine: $this->subject,

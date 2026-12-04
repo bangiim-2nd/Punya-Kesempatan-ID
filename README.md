@@ -10,7 +10,7 @@ Status: **E01 Foundation, E02 Portal publik, E03 Identity, E04 Registrasi, E05 D
 | `apps/backend` | Laravel 13 API (modular monolith, `app/Modules/*`) + admin Inertia (E07) |
 | `apps/web` | Next.js 16 — portal publik, Digital Passport, BFF |
 | `packages/design-tokens` | Token CSS P1 (`@bukajalan/design-tokens`) |
-| `docs/adr` | ADR-001…013 · `docs/TBD.md` keputusan terbuka §20 |
+| `docs/adr` | ADR-001…014 · `docs/TBD.md` keputusan terbuka §20 |
 
 ## Menjalankan lokal (Laragon / MySQL 8)
 
@@ -25,6 +25,10 @@ php artisan serve          # http://127.0.0.1:8000
 php artisan schedule:work  # kirim email outbox tiap menit (atau: php artisan outbox:dispatch)
 # Email dev (MAIL_MAILER=log) → storage/logs/mail-dev.log — salin tautan login dari sana.
 php artisan demo:registration 00 open --capacity=2   # UAT: buka pendaftaran demo (bukan production)
+
+# Admin Center (Inertia) — http://127.0.0.1:8000/admin
+pnpm --filter backend-admin build      # atau: pnpm --filter backend-admin dev
+php artisan staff:invite admin@example.test "Nama Admin" super_admin global   # lalu outbox:dispatch → tautan di mail-dev.log
 
 # web (dari root repo)
 pnpm install
