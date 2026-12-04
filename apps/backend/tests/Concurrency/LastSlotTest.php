@@ -1,0 +1,87 @@
+<?php
+
+/**
+ * AC04 — Dua request bersamaan untuk satu slot terakhir tidak keduanya confirmed.
+ *
+ * Dijalankan dengan proses PHP TERPISAH (koneksi MySQL berbeda) yang dilepas serentak.
+ * Folder ini memakai DatabaseTruncation, bukan RefreshDatabase, karena data di dalam
+ * transaksi test tidak terlihat oleh proses lain. WAJIB MySQL/InnoDB (row lock).
+ */
+
+use App\Models\User;
+use App\Modules\Catalog\Models\Lab;
+use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Models\Program;
+use App\Modules\Registration\Models\Registration;
+use Database\Seeders\BukaJalanSeeder;
+use Symfony\Component\Process\Process;
+
+beforeEach(function () {
+    $this->seed(BukaJalanSeeder::class);
+
+    $this->program = Program::query()->create([
+        'product_id' => Product::query()->value('id'), 'slug' => '00', 'title' => 'Buka Jalan 00', 'status' => 'published',
+    ]);
+});
+
+/** @return list<string> status hasil setiap proses */
+function confirmConcurrently(array $registrationIds): array
+{
+    $startAt = microtime(true) + 1.5; // beri waktu semua proses selesai bootstrap
+    $env = [
+        'APP_ENV' => 'testing',
+        'DB_CONNECTION' => 'mysql',
+        'DB_DATABASE' => config('database.connections.mysql.database'),
+        'BFF_SERVICE_SECRET' => config('bukajalan.bff_service_secret'),
+        'BJ_PORTAL_URL' => config('bukajalan.portal_url'),
+        'CACHE_STORE' => 'array',
+        'QUEUE_CONNECTION' => 'sync',
+        'MAIL_MAILER' => 'array',
+    ];
+
+    $processes = array_map(function (string $id) use ($startAt, $env) {
+        $p = new Process([PHP_BINARY, base_path('tests/Support/confirm-registration.php'), $id, (string) $startAt], base_path(), $env, null, 60);
+        $p->start();
+
+        return $p;
+    }, $registrationIds);
+
+    return array_map(function (Process $p) {
+        $p->wait();
+        expect($p->isSuccessful())->toBeTrue($p->getErrorOutput());
+
+        return trim($p->getOutput());
+    }, $processes);
+}
+
+function pendingRegistrations(Program $program, Lab $lab, int $count): array
+{
+    return array_map(fn () => Registration::query()->create([
+        'user_id' => User::factory()->create()->id,
+        'program_id' => $program->id,
+        'lab_id' => $lab->id,
+        'status' => Registration::PENDING,
+    ])->id, range(1, $count));
+}
+
+it('tidak mengonfirmasi dua peserta untuk slot terakhir (AC04)', function () {
+    $lab = Lab::query()->create(['program_id' => $this->program->id, 'code' => 'career', 'title' => 'Career', 'capacity' => 1, 'status' => 'open']);
+    $ids = pendingRegistrations($this->program, $lab, 2);
+
+    $results = confirmConcurrently($ids);
+
+    expect($results)->toEqualCanonicalizing(['confirmed', 'waitlisted'])
+        ->and(Registration::query()->where('lab_id', $lab->id)->where('status', 'confirmed')->count())->toBe(1)
+        ->and(Registration::query()->where('lab_id', $lab->id)->where('status', 'waitlisted')->count())->toBe(1)
+        ->and(DB::table('passports')->count())->toBe(1);
+})->repeat(5);
+
+it('tidak melampaui kapasitas saat banyak konfirmasi serentak', function () {
+    $lab = Lab::query()->create(['program_id' => $this->program->id, 'code' => 'skill', 'title' => 'Skill', 'capacity' => 3, 'status' => 'open']);
+    $ids = pendingRegistrations($this->program, $lab, 6);
+
+    $results = confirmConcurrently($ids);
+
+    expect(array_count_values($results))->toEqual(['confirmed' => 3, 'waitlisted' => 3])
+        ->and(Registration::query()->where('lab_id', $lab->id)->where('status', 'confirmed')->count())->toBe(3);
+});

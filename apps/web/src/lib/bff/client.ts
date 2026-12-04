@@ -8,12 +8,20 @@ export type BffResult<T> =
   | { ok: true; status: number; data: T }
   | { ok: false; status: number; code: string; message: string; fields: Record<string, string[]> };
 
-export async function bffPost<T = Record<string, unknown>>(path: string, body: unknown = {}): Promise<BffResult<T>> {
+export async function bffPost<T = Record<string, unknown>>(
+  path: string,
+  body: unknown = {},
+  opts: { idempotencyKey?: string } = {},
+): Promise<BffResult<T>> {
+  const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json" };
+  // Kunci yang SAMA dipakai ulang saat retry form yang sama → server tidak memproses ganda.
+  if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
+
   let res: Response;
   try {
     res = await fetch(`/api/bff/${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers,
       credentials: "same-origin",
       body: JSON.stringify(body),
     });

@@ -37,6 +37,23 @@ return [
     /* Versi pemberitahuan privasi yang berlaku — consent mencatat versi ini (§16). */
     'privacy_notice_version' => env('BJ_PRIVACY_NOTICE_VERSION', 'draft-0.1'),
 
+    /*
+     * Registrasi (E04) — kebijakan TBD §20, default paling aman (ADR-011).
+     */
+    'registration' => [
+        // 'adults_only': wajib atestasi ≥18 tahun; data peserta <18 TIDAK diterima
+        // sampai kebijakan usia & persetujuan wali diputuskan (§16, AC16).
+        'age_policy' => env('BJ_AGE_POLICY', 'adults_only'),
+        // Pendaftaran pending yang tidak diverifikasi → expired (tidak memesan kuota).
+        'pending_ttl_hours' => (int) env('BJ_REG_PENDING_TTL_HOURS', 72),
+        // Peserta boleh membatalkan sendiri sampai N menit sebelum program dimulai.
+        'cancel_cutoff_minutes' => (int) env('BJ_REG_CANCEL_CUTOFF_MINUTES', 0),
+        // Pembatalan peserta terkonfirmasi mempromosikan waitlist tertua (FIFO).
+        'auto_promote_waitlist' => (bool) env('BJ_REG_AUTO_PROMOTE', true),
+        // Dorongan ke server per IP klien per menit.
+        'submit_per_minute' => 5,
+    ],
+
     'outbox' => [
         'max_attempts' => 5,
     ],

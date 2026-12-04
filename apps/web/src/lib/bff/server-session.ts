@@ -63,3 +63,36 @@ export async function getLoginMethod(): Promise<{ method: LoginMethod; minLength
     throw new Error("auth-config-unavailable");
   }
 }
+
+export type MyRegistration = {
+  id: string;
+  program_slug: string;
+  program_title: string;
+  lab_code: string;
+  lab_title: string;
+  status: "pending_verification" | "confirmed" | "waitlisted" | "expired" | "cancelled";
+  confirmed_at: string | null;
+  passport_id: string | null;
+  can_cancel: boolean;
+};
+
+/** Registrasi milik pengguna yang masuk. null = tidak masuk. Melempar bila backend mati. */
+export async function getMyRegistrations(): Promise<MyRegistration[] | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+
+  const res = await backendFetch("me/registrations", { sessionToken: token });
+  if (res.status === 401) return null;
+  if (!res.ok) throw new Error(`me/registrations: ${res.status}`);
+  return ((await res.json()) as { data: MyRegistration[] }).data;
+}
+
+/** Joining info (Zoom) — backend hanya memberi untuk owner + confirmed + sudah dirilis (AC05). */
+export async function getJoiningInfo(registrationId: string): Promise<{ available: boolean; joining_info: string | null } | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token || !/^[0-9A-Za-z]{26}$/.test(registrationId)) return null;
+
+  const res = await backendFetch(`me/registrations/${registrationId}/joining-info`, { sessionToken: token });
+  if (!res.ok) return null;
+  return ((await res.json()) as { data: { available: boolean; joining_info: string | null } }).data;
+}

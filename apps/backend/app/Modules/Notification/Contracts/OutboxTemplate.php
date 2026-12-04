@@ -8,5 +8,6 @@ use Illuminate\Mail\Mailable;
 /** Penyusun email untuk satu template outbox; dipanggil tepat sebelum kirim. */
 interface OutboxTemplate
 {
-    public function build(User $recipient): Mailable;
+    /** @param  ?string  $subjectId  id entitas terkait (mis. registrasi), bukan data pribadi */
+    public function build(User $recipient, ?string $subjectId = null): Mailable;
 }

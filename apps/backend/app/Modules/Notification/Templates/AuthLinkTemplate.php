@@ -48,7 +48,7 @@ final class AuthLinkTemplate implements OutboxTemplate
             'Atur kata sandi');
     }
 
-    public function build(User $recipient): Mailable
+    public function build(User $recipient, ?string $subjectId = null): Mailable
     {
         $token = $this->tokens->issue($recipient, $this->purpose);
         $base = rtrim((string) config('bukajalan.portal_url'), '/');

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { bffPost } from "@/lib/bff/client";
-import { Alert, primaryButton } from "./ui";
+import { Alert, primaryButton, safeNext } from "./ui";
 import { useUrlToken } from "./useUrlToken";
 
 /**
@@ -33,13 +33,14 @@ export function VerifyEmailPanel() {
   async function confirm() {
     setBusy(true);
     setError(null);
-    const res = await bffPost<{ status: string; needs_password?: boolean }>("auth/verify", { token });
+    const res = await bffPost<{ status: string; needs_password?: boolean; next_path?: string }>("auth/verify", { token });
     if (!res.ok) {
       setBusy(false);
       setError(res.message);
       return;
     }
-    router.replace(res.data.needs_password ? "/buka-jalan/paspor?atur-sandi=1" : "/buka-jalan/paspor");
+    // Verifikasi pendaftaran → halaman status program; selain itu paspor. Tetap divalidasi safeNext.
+    router.replace(res.data.needs_password ? "/buka-jalan/paspor?atur-sandi=1" : safeNext(res.data.next_path));
     router.refresh();
   }
 

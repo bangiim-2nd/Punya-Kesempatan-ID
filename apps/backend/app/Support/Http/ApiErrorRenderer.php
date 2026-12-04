@@ -28,6 +28,7 @@ final class ApiErrorRenderer
         }
 
         [$status, $code, $message, $fields] = match (true) {
+            $e instanceof ApiException => [$e->status, $e->errorCode, $e->getMessage(), $e->fields],
             $e instanceof ValidationException => [422, 'VALIDATION_FAILED', 'Periksa kembali isian Anda.', $e->errors()],
             $e instanceof ModelNotFoundException => [404, 'NOT_FOUND', 'Data tidak ditemukan.', []],
             $e instanceof AuthenticationException => [401, 'UNAUTHENTICATED', 'Sesi tidak sah atau telah berakhir.', []],

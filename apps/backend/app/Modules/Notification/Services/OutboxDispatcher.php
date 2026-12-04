@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Identity\Services\TokenService;
 use App\Modules\Notification\Contracts\OutboxTemplate;
 use App\Modules\Notification\Templates\AuthLinkTemplate;
+use App\Modules\Notification\Templates\RegistrationStatusTemplate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -54,7 +55,7 @@ final class OutboxDispatcher
             }
 
             try {
-                Mail::send($this->template($row->template)->build($recipient));
+                Mail::send($this->template($row->template)->build($recipient, $row->subject_id));
 
                 DB::table('notification_outbox')->where('id', $id)->update([
                     'status' => 'sent', 'sent_at' => now(), 'last_error_code' => null,
@@ -107,6 +108,8 @@ final class OutboxDispatcher
             'auth.login_link' => AuthLinkTemplate::loginLink($this->tokens),
             'auth.verify_email' => AuthLinkTemplate::verifyEmail($this->tokens),
             'auth.password_reset' => AuthLinkTemplate::passwordReset($this->tokens),
+            'registration.confirmed', 'registration.waitlisted', 'registration.promoted', 'registration.cancelled',
+            'registration.expired' => new RegistrationStatusTemplate(substr($name, strlen('registration.'))),
             default => throw new \InvalidArgumentException('Template outbox tidak dikenal.'),
         };
     }

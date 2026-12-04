@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Modules\Identity\Services\SessionManager;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -14,6 +15,14 @@ pest()->extend(TestCase::class)
     ->in('Feature');
 
 pest()->extend(TestCase::class)->in('Unit');
+
+/*
+| Konkurensi (AC04): proses PHP terpisah harus melihat data → DatabaseTruncation
+| (commit sungguhan), bukan RefreshDatabase (transaksi yang tidak di-commit).
+*/
+pest()->extend(TestCase::class)
+    ->use(DatabaseTruncation::class)
+    ->in('Concurrency');
 
 /** Header yang dikirim BFF Next.js (server-to-server). */
 function bffHeaders(?string $sessionToken = null): array

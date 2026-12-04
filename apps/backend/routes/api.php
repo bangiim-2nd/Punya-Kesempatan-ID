@@ -4,6 +4,7 @@ use App\Modules\Catalog\Http\Controllers\PublicCatalogController;
 use App\Modules\Identity\Http\Controllers\AuthController;
 use App\Modules\Identity\Http\Controllers\MeController;
 use App\Modules\Identity\Http\Middleware\VerifyBffRequest;
+use App\Modules\Registration\Http\Controllers\RegistrationController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -33,6 +34,11 @@ Route::middleware([VerifyBffRequest::class])->prefix('auth')->group(function () 
     Route::post('logout', [AuthController::class, 'logout']);
 });
 
+// Registrasi publik — hanya lewat BFF (CSRF, IP klien), throttle, Idempotency-Key wajib (§12).
+Route::middleware([VerifyBffRequest::class, 'throttle:registration', 'idempotency:required'])
+    ->post('programs/{slug}/registrations', [RegistrationController::class, 'submit'])
+    ->where('slug', '[a-z0-9-]{1,60}');
+
 // Data milik pengguna yang masuk — BFF + sesi peserta (AC06).
 Route::middleware([VerifyBffRequest::class, 'auth:participant'])->prefix('me')->group(function () {
     Route::get('/', [MeController::class, 'show']);
@@ -40,4 +46,8 @@ Route::middleware([VerifyBffRequest::class, 'auth:participant'])->prefix('me')->
     Route::post('consents', [MeController::class, 'grantConsent']);
     Route::post('consents/{purpose}/withdraw', [MeController::class, 'withdrawConsent']);
     Route::post('password', [MeController::class, 'setPassword'])->middleware('throttle:auth');
+
+    Route::get('registrations', [RegistrationController::class, 'index']);
+    Route::post('registrations/{id}/cancel', [RegistrationController::class, 'cancel'])->middleware('idempotency:required');
+    Route::get('registrations/{id}/joining-info', [RegistrationController::class, 'joiningInfo']);
 });

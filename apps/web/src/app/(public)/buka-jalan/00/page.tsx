@@ -14,6 +14,7 @@ import { RegistrationStatus } from "@/components/program/RegistrationStatus";
 import { Eyebrow, SectionHead, Wrap } from "@/components/site/SectionHead";
 import { about, agendaSection, faq, labsSection, site } from "@/content/buka-jalan";
 import { getProgramPage, type ProgramPage } from "@/lib/api/public-catalog";
+import { getLoginMethod } from "@/lib/bff/server-session";
 import { durationMinutes } from "@/lib/format";
 import conceptPhoto from "@/assets/program-concept.jpg";
 
@@ -45,10 +46,21 @@ async function ProgramContent() {
 
   if (!result.ok) notFound();
 
-  return <ProgramView data={result.data} />;
+  // Versi pemberitahuan privasi untuk consent; bila tidak tersedia, formulir tidak ditampilkan.
+  const privacyNoticeVersion = await getLoginMethod()
+    .then((c) => c.privacyNoticeVersion)
+    .catch(() => null);
+
+  return <ProgramView data={result.data} privacyNoticeVersion={privacyNoticeVersion} />;
 }
 
-function ProgramView({ data: { program, labs, agenda } }: { data: ProgramPage }) {
+function ProgramView({
+  data: { program, labs, agenda },
+  privacyNoticeVersion,
+}: {
+  data: ProgramPage;
+  privacyNoticeVersion: string | null;
+}) {
   const registrationOpen = program.registration.state === "open";
   const minutes = durationMinutes(program.starts_at, program.ends_at);
 
@@ -122,7 +134,7 @@ function ProgramView({ data: { program, labs, agenda } }: { data: ProgramPage })
       </section>
 
       <section id="registrasi" aria-labelledby="registrasi-title" className="scroll-mt-24 pt-12 sm:pt-14 lg:pt-[76px]">
-        <RegistrationStatus program={program} />
+        <RegistrationStatus program={program} labs={labs} privacyNoticeVersion={privacyNoticeVersion} />
       </section>
 
       <section id="faq" aria-labelledby="faq-title" className="pt-12 sm:pt-14 lg:pt-[76px]">

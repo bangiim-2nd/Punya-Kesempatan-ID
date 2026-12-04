@@ -8,7 +8,13 @@ import { backendUrl, bffSecret } from "./config";
  */
 export async function backendFetch(
   path: string,
-  init: { method?: string; body?: unknown; sessionToken?: string | null; clientIp?: string | null } = {},
+  init: {
+    method?: string;
+    body?: unknown;
+    sessionToken?: string | null;
+    clientIp?: string | null;
+    idempotencyKey?: string | null;
+  } = {},
 ): Promise<Response> {
   const headers = new Headers({
     Accept: "application/json",
@@ -18,6 +24,10 @@ export async function backendFetch(
   if (init.sessionToken) headers.set("X-Session-Ref", init.sessionToken);
   // IP pengunjung untuk rate limit per klien di backend (bukan IP server BFF).
   if (init.clientIp) headers.set("X-Client-IP", init.clientIp);
+  // Satu-satunya header dari browser yang diteruskan — divalidasi formatnya.
+  if (init.idempotencyKey && /^[A-Za-z0-9_-]{8,120}$/.test(init.idempotencyKey)) {
+    headers.set("Idempotency-Key", init.idempotencyKey);
+  }
   if (init.body !== undefined) headers.set("Content-Type", "application/json");
 
   return fetch(`${backendUrl()}/api/v1/${path.replace(/^\/+/, "")}`, {

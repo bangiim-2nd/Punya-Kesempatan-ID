@@ -1,20 +1,32 @@
+import { Suspense } from "react";
 import { Icon } from "@/components/icons";
 import { Eyebrow } from "@/components/site/SectionHead";
 import { registrationSection } from "@/content/buka-jalan";
-import type { Program } from "@/lib/api/public-catalog";
+import type { Lab, Program } from "@/lib/api/public-catalog";
 import { formatDate } from "@/lib/format";
+import { RegistrationForm } from "./RegistrationForm";
 
 /**
- * E02: menampilkan STATUS pendaftaran saja. Form registrasi nyata (RegistrationForm,
- * 202 generik, verifikasi email, kuota) dikerjakan di E04. Tidak ada simulasi form
- * yang terlihat seperti pendaftaran resmi (Blueprint §19: "bukan pendaftaran palsu").
+ * Bagian registrasi halaman program.
+ * - Pendaftaran dibuka (dan pemberitahuan privasi tersedia) → formulir nyata (E04).
+ * - Selain itu → hanya status; tidak ada simulasi yang menyerupai pendaftaran resmi
+ *   (Blueprint §19: "bukan pendaftaran palsu").
  */
-export function RegistrationStatus({ program }: { program: Program }) {
+export function RegistrationStatus({
+  program,
+  labs,
+  privacyNoticeVersion,
+}: {
+  program: Program;
+  labs: Lab[];
+  privacyNoticeVersion: string | null;
+}) {
+  const formAvailable = program.registration.state === "open" && privacyNoticeVersion !== null && labs.length > 0;
   const { state, opens_at, closes_at } = program.registration;
 
   const statusText =
     state === "open"
-      ? `Pendaftaran dibuka${closes_at ? ` hingga ${formatDate(closes_at, { hour: "2-digit", minute: "2-digit" })} WIB` : ""}. Formulir akan tersedia di sini.`
+      ? `Pendaftaran dibuka${closes_at ? ` hingga ${formatDate(closes_at, { hour: "2-digit", minute: "2-digit" })} WIB` : ""}. Formulir sedang tidak dapat dimuat; coba lagi sebentar.`
       : state === "closed"
         ? "Pendaftaran untuk program ini sudah ditutup."
         : opens_at
@@ -45,6 +57,19 @@ export function RegistrationStatus({ program }: { program: Program }) {
         </ul>
       </div>
 
+      {formAvailable ? (
+        <div className="grid gap-[15px] rounded-[18px] border border-line bg-paper p-[18px] sm:p-[26px]">
+          {program.is_demo ? (
+            <p role="note" className="rounded-[9px] border border-[#ecd5c1] bg-[#fff6eb] px-3 py-2.5 text-xs text-[#6c4228]">
+              <b>Mode demo:</b> program belum dikonfirmasi resmi; gunakan hanya untuk uji coba.
+            </p>
+          ) : null}
+          {/* useSearchParams (prefill lab dari ?lab=) butuh Suspense di Cache Components. */}
+          <Suspense fallback={<p role="status" className="text-sm text-muted">Memuat formulir…</p>}>
+            <RegistrationForm programSlug={program.slug} labs={labs} privacyNoticeVersion={privacyNoticeVersion} />
+          </Suspense>
+        </div>
+      ) : (
       <div className="grid gap-[15px] rounded-[18px] border border-line bg-paper p-[18px] sm:p-[26px]">
         <h3 className="font-display text-[23px] font-bold">Status pendaftaran</h3>
         <p role="status" className="rounded-[9px] border border-[#ecd5c1] bg-[#fff6eb] px-3 py-2.5 text-sm text-[#6c4228]">
@@ -63,6 +88,7 @@ export function RegistrationStatus({ program }: { program: Program }) {
           Halaman ini tidak mengumpulkan data apa pun.
         </p>
       </div>
+      )}
     </div>
   );
 }

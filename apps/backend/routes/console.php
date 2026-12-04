@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Notification\Services\OutboxDispatcher;
+use App\Modules\Registration\Actions\ExpirePendingRegistrations;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
@@ -23,9 +24,46 @@ Artisan::command('identity:prune', function () {
         ->where(fn ($q) => $q->where('expires_at', '<', now())->orWhereNotNull('revoked_at'))
         ->where('last_seen_at', '<', now()->subDays(7))
         ->delete();
-    $this->info("Prune: {$tokens} token, {$sessions} sesi.");
+    $idem = DB::table('idempotency_keys')->where('expires_at', '<', now())->delete();
+    $this->info("Prune: {$tokens} token, {$sessions} sesi, {$idem} idempotency key.");
 })->purpose('Hapus token verifikasi dan sesi peserta yang kedaluwarsa');
 
+Artisan::command('registrations:expire', function (ExpirePendingRegistrations $expire) {
+    $this->info('Registrasi pending kedaluwarsa: '.$expire().'.');
+})->purpose('Tandai registrasi pending yang tidak diverifikasi sebagai expired');
+
+Schedule::command('registrations:expire')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('outbox:dispatch')->everyMinute()->withoutOverlapping();
 Schedule::command('identity:prune')->dailyAt('03:00')->timezone('Asia/Jakarta');
 Schedule::command('queue:prune-failed --hours=168')->daily();
+
+/*
+| UAT local/staging: buka/tutup jendela pendaftaran program demo & atur kapasitas lab.
+| Ditolak di production — di production perubahan ini lewat Admin Center (E07, diaudit).
+*/
+Artisan::command('demo:registration {slug} {action : open|close} {--capacity= : kapasitas tiap lab}', function (string $slug, string $action) {
+    if (app()->isProduction()) {
+        $this->error('Perintah ini tidak tersedia di production.');
+
+        return 1;
+    }
+
+    $program = DB::table('programs')->where('slug', $slug)->first();
+    if ($program === null) {
+        $this->error("Program {$slug} tidak ditemukan.");
+
+        return 1;
+    }
+
+    DB::table('programs')->where('id', $program->id)->update($action === 'open'
+        ? ['registration_opens_at' => now()->subMinute(), 'registration_closes_at' => now()->addDays(14)]
+        : ['registration_closes_at' => now()->subMinute()]);
+
+    if ($this->option('capacity') !== null) {
+        DB::table('labs')->where('program_id', $program->id)->update(['capacity' => max(0, (int) $this->option('capacity'))]);
+    }
+
+    $this->info("Pendaftaran {$slug}: {$action}".($this->option('capacity') !== null ? ', kapasitas lab = '.$this->option('capacity') : '').'.');
+
+    return 0;
+})->purpose('UAT: buka/tutup pendaftaran program demo (bukan production)');

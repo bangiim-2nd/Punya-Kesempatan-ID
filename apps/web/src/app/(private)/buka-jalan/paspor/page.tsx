@@ -7,7 +7,7 @@ import { FollowUpConsentToggle, LogoutButton } from "@/components/account/Accoun
 import { AuthLoading, AuthUnavailable } from "@/components/auth/AuthUnavailable";
 import { SetPasswordForm } from "@/components/auth/PasswordForms";
 import { Eyebrow, Wrap } from "@/components/site/SectionHead";
-import { getCurrentUser, getLoginMethod } from "@/lib/bff/server-session";
+import { getCurrentUser, getLoginMethod, getMyRegistrations } from "@/lib/bff/server-session";
 
 /**
  * Halaman pribadi: noindex di sini (dan di layout (private)); Cache-Control: no-store +
@@ -23,6 +23,14 @@ export const metadata: Metadata = {
  * E03: halaman akun minimal di rute paspor (dilindungi sesi). Tampilan Digital
  * Passport lengkap — jalur, stempel, katalog, rencana — dikerjakan di E05.
  */
+const REG_LABEL = {
+  pending_verification: "Menunggu verifikasi email",
+  confirmed: "Terkonfirmasi",
+  waitlisted: "Daftar tunggu",
+  cancelled: "Dibatalkan",
+  expired: "Kedaluwarsa",
+} as const;
+
 export default function PasporPage({ searchParams }: PageProps<"/buka-jalan/paspor">) {
   return (
     <Wrap className="max-w-3xl">
@@ -40,8 +48,9 @@ async function AccountContent({ searchParams }: { searchParams: PageProps<"/buka
 
   let current;
   let config;
+  let registrations;
   try {
-    [current, config] = await Promise.all([getCurrentUser(), getLoginMethod()]);
+    [current, config, registrations] = await Promise.all([getCurrentUser(), getLoginMethod(), getMyRegistrations()]);
   } catch {
     return <div className="py-16"><AuthUnavailable retryHref="/buka-jalan/paspor" /></div>;
   }
@@ -62,8 +71,31 @@ async function AccountContent({ searchParams }: { searchParams: PageProps<"/buka
         </h1>
         <p className="mt-2 text-sm text-[#d5d9dd]">Masuk sebagai {me.email}</p>
         <p className="mt-4 rounded-[9px] bg-white/10 px-3 py-2.5 text-sm text-[#f7f4ee]">
-          Paspor Explore → Connect → Start akan tersedia setelah registrasimu di program terkonfirmasi.
+          Paspor Explore → Connect → Start aktif untuk registrasi yang terkonfirmasi (fitur misi menyusul).
         </p>
+      </section>
+
+      <section aria-labelledby="reg-title" className="grid gap-3 rounded-[18px] border border-line bg-paper p-5 sm:p-6">
+        <h2 id="reg-title" className="font-display text-xl font-bold">Pendaftaran saya</h2>
+        {registrations && registrations.length > 0 ? (
+          <ul className="grid gap-2">
+            {registrations.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-4 py-3">
+                <span>
+                  <b className="block text-sm">{r.program_title}</b>
+                  <small className="text-muted">{r.lab_title} • {REG_LABEL[r.status]}</small>
+                </span>
+                <Link href={`/buka-jalan/${r.program_slug}/konfirmasi`} className="text-sm font-bold text-deep underline">
+                  Lihat status
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted">
+            Belum ada pendaftaran. <Link href="/buka-jalan/00#registrasi" className="font-bold text-deep underline">Lihat program</Link>
+          </p>
+        )}
       </section>
 
       {promptPassword || me.login_method === "password" ? (

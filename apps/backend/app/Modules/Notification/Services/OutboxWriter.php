@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 final class OutboxWriter
 {
     /** @return bool false bila event_key sudah ada (idempoten) */
-    public function enqueue(User $recipient, string $template, string $eventKey): bool
+    public function enqueue(User $recipient, string $template, string $eventKey, ?string $subjectId = null): bool
     {
         try {
             DB::table('notification_outbox')->insert([
@@ -24,6 +24,7 @@ final class OutboxWriter
                 'recipient_id' => $recipient->id,
                 'channel' => 'email',
                 'template' => $template,
+                'subject_id' => $subjectId,
                 'status' => 'pending',
                 'attempts' => 0,
                 'next_attempt_at' => now(),

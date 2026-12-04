@@ -70,7 +70,12 @@ export async function forwardPublicMutation(req: NextRequest, backendPath: strin
   if (blocked) return blocked;
 
   try {
-    const upstream = await backendFetch(backendPath, { method: "POST", body: await readJson(req), clientIp: clientIpOf(req) });
+    const upstream = await backendFetch(backendPath, {
+      method: "POST",
+      body: await readJson(req),
+      clientIp: clientIpOf(req),
+      idempotencyKey: req.headers.get("idempotency-key"),
+    });
     return new NextResponse(upstream.body, {
       status: upstream.status,
       headers: { "Content-Type": "application/json", ...NO_STORE },
@@ -122,6 +127,7 @@ export async function proxyMe(req: NextRequest, segments: string[]): Promise<Res
       body: req.method === "GET" ? undefined : await readJson(req),
       sessionToken: token,
       clientIp: clientIpOf(req),
+      idempotencyKey: req.headers.get("idempotency-key"),
     });
   } catch {
     return bffError(503, "BACKEND_UNAVAILABLE", "Layanan sedang tidak dapat dihubungi. Coba lagi.");

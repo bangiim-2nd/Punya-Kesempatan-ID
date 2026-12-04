@@ -5,6 +5,7 @@ namespace App\Modules\Identity\Services;
 use App\Models\User;
 use App\Modules\Identity\Events\ConsentWithdrawn;
 use App\Modules\Identity\Models\Consent;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,22 +20,24 @@ final class ConsentService
     {
         $version = $policyVersion ?? (string) config('bukajalan.privacy_notice_version');
 
-        return DB::transaction(function () use ($user, $purpose, $version) {
-            $existing = Consent::query()
-                ->where('user_id', $user->id)
-                ->where('purpose', $purpose)
-                ->where('policy_version', $version)
-                ->whereNull('withdrawn_at')
-                ->lockForUpdate()
-                ->first();
+        $active = fn () => Consent::query()
+            ->where('user_id', $user->id)
+            ->where('purpose', $purpose)
+            ->where('policy_version', $version)
+            ->whereNull('withdrawn_at')
+            ->first();
 
-            return $existing ?? Consent::query()->create([
+        try {
+            return DB::transaction(fn () => $active() ?? Consent::query()->create([
                 'user_id' => $user->id,
                 'purpose' => $purpose,
                 'policy_version' => $version,
                 'granted_at' => now(),
-            ]);
-        });
+            ]));
+        } catch (UniqueConstraintViolationException) {
+            // Grant bersamaan: unique `uq_consent_active` menjamin satu baris aktif.
+            return $active();
+        }
     }
 
     /** @return int jumlah consent aktif yang dicabut */

@@ -3,6 +3,7 @@
 use App\Http\Middleware\AssignRequestId;
 use App\Modules\Identity\Http\Middleware\VerifyBffRequest;
 use App\Support\Http\ApiErrorRenderer;
+use App\Support\Http\Idempotency;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(AssignRequestId::class);
+        $middleware->alias(['idempotency' => Idempotency::class]);
 
         // Verifikasi BFF WAJIB berjalan sebelum guard peserta membaca X-Session-Ref.
         // Tanpa ini, prioritas bawaan menjalankan Authenticate lebih dulu.
