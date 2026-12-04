@@ -69,8 +69,20 @@ export function AuthCard({ eyebrow, title, children }: { eyebrow: string; title:
   );
 }
 
-/** Hanya izinkan redirect ke path internal (cegah open redirect). */
+/**
+ * Hanya izinkan redirect ke path internal (cegah open redirect).
+ * Browser membuang tab/newline dan menganggap "\" sebagai "/", sehingga "/\t/evil"
+ * menjadi "//evil". Tolak karakter kontrol & backslash, lalu resolve terhadap origin
+ * dummy dan pastikan origin tidak berubah.
+ */
 export function safeNext(next: string | null | undefined, fallback = "/buka-jalan/paspor"): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
-  return next;
+  if (!next || !next.startsWith("/") || /[\u0000-\u001F\u007F\\]/.test(next)) return fallback;
+  try {
+    const base = "https://portal.invalid";
+    const url = new URL(next, base);
+    if (url.origin !== base) return fallback;
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return fallback;
+  }
 }

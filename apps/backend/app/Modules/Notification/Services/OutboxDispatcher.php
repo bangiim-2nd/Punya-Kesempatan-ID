@@ -42,8 +42,18 @@ final class OutboxDispatcher
                 continue; // diambil worker lain
             }
 
+            $recipient = User::query()->find($row->recipient_id);
+            if ($recipient === null || ! $recipient->isActive()) {
+                // Tidak ada gunanya retry: akun hilang/nonaktif tidak boleh menerima tautan.
+                DB::table('notification_outbox')->where('id', $id)->update([
+                    'status' => 'failed', 'last_error_code' => 'RECIPIENT_GONE',
+                ]);
+                $failed++;
+
+                continue;
+            }
+
             try {
-                $recipient = User::query()->findOrFail($row->recipient_id);
                 Mail::send($this->template($row->template)->build($recipient));
 
                 DB::table('notification_outbox')->where('id', $id)->update([

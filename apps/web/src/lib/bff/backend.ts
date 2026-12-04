@@ -8,7 +8,7 @@ import { backendUrl, bffSecret } from "./config";
  */
 export async function backendFetch(
   path: string,
-  init: { method?: string; body?: unknown; sessionToken?: string | null } = {},
+  init: { method?: string; body?: unknown; sessionToken?: string | null; clientIp?: string | null } = {},
 ): Promise<Response> {
   const headers = new Headers({
     Accept: "application/json",
@@ -16,6 +16,8 @@ export async function backendFetch(
     "X-Request-Id": crypto.randomUUID(),
   });
   if (init.sessionToken) headers.set("X-Session-Ref", init.sessionToken);
+  // IP pengunjung untuk rate limit per klien di backend (bukan IP server BFF).
+  if (init.clientIp) headers.set("X-Client-IP", init.clientIp);
   if (init.body !== undefined) headers.set("Content-Type", "application/json");
 
   return fetch(`${backendUrl()}/api/v1/${path.replace(/^\/+/, "")}`, {
@@ -25,6 +27,18 @@ export async function backendFetch(
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),
   });
+}
+
+/**
+ * IP pengunjung dari reverse proxy tepercaya. SYARAT DEPLOY: proxy di depan Next
+ * WAJIB menimpa (bukan menambah) X-Forwarded-For / X-Real-IP — lihat ADR-010.
+ * Hanya dipakai sebagai kunci rate limit; tidak disimpan.
+ */
+export function clientIpOf(req: Request): string | null {
+  const first = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip")?.trim();
+  if (!first) return null;
+  // IPv4 / IPv6 sederhana; backend memvalidasi ulang dengan FILTER_VALIDATE_IP.
+  return /^[0-9a-fA-F:.]{2,45}$/.test(first) ? first : null;
 }
 
 /** Envelope error generik ala §12 untuk kegagalan di sisi BFF. */

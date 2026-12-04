@@ -7,6 +7,7 @@ use App\Modules\Identity\Http\Middleware\VerifyBffRequest;
 use App\Modules\Identity\LoginMethods\EmailLinkLoginMethod;
 use App\Modules\Identity\LoginMethods\PasswordLoginMethod;
 use App\Modules\Identity\Services\SessionManager;
+use App\Modules\Identity\Support\ClientIp;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -50,7 +51,8 @@ class IdentityServiceProvider extends ServiceProvider
             return $this->app->make(SessionManager::class)->resolve($request->headers->get('X-Session-Ref'));
         });
 
-        RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(10)->by('auth:'.$request->ip()));
-        RateLimiter::for('auth-verify', fn (Request $request) => Limit::perMinute(10)->by('verify:'.$request->ip()));
+        // Kunci = IP klien asli (diteruskan BFF), bukan IP server BFF — lihat ClientIp.
+        RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(10)->by('auth:'.ClientIp::of($request)));
+        RateLimiter::for('auth-verify', fn (Request $request) => Limit::perMinute(10)->by('verify:'.ClientIp::of($request)));
     }
 }

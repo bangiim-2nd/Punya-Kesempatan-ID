@@ -15,7 +15,7 @@ beforeEach(function () {
     Mail::fake();
 });
 
-function userWithPassword(string $email = 'pw@contoh.id', string $password = 'rahasia12345'): User
+function userWithPassword(string $email = 'pw@example.test', string $password = 'rahasia12345'): User
 {
     $user = User::factory()->create(['email' => $email]);
     $user->forceFill(['password' => $password])->save();
@@ -30,7 +30,7 @@ it('melaporkan mode password ke portal', function () {
 it('masuk dengan kata sandi yang benar dan mengembalikan sesi hanya ke BFF', function () {
     userWithPassword();
 
-    $res = $this->postJson('/api/v1/auth/login', ['email' => 'PW@contoh.id', 'password' => 'rahasia12345'], bffHeaders())
+    $res = $this->postJson('/api/v1/auth/login', ['email' => 'PW@example.test', 'password' => 'rahasia12345'], bffHeaders())
         ->assertOk()->assertJsonPath('data.status', 'authenticated');
 
     $this->getJson('/api/v1/me', bffHeaders($res->json('data.session.token')))
@@ -40,8 +40,8 @@ it('masuk dengan kata sandi yang benar dan mengembalikan sesi hanya ke BFF', fun
 it('memberi pesan identik untuk sandi salah dan email tidak terdaftar', function () {
     userWithPassword();
 
-    $wrong = $this->postJson('/api/v1/auth/login', ['email' => 'pw@contoh.id', 'password' => 'salah-sekali1'], bffHeaders());
-    $unknown = $this->postJson('/api/v1/auth/login', ['email' => 'siapa@contoh.id', 'password' => 'salah-sekali1'], bffHeaders());
+    $wrong = $this->postJson('/api/v1/auth/login', ['email' => 'pw@example.test', 'password' => 'salah-sekali1'], bffHeaders());
+    $unknown = $this->postJson('/api/v1/auth/login', ['email' => 'siapa@example.test', 'password' => 'salah-sekali1'], bffHeaders());
 
     $wrong->assertUnauthorized();
     $unknown->assertUnauthorized();
@@ -50,24 +50,24 @@ it('memberi pesan identik untuk sandi salah dan email tidak terdaftar', function
 });
 
 it('menolak login akun tanpa sandi atau email belum terverifikasi', function () {
-    User::factory()->create(['email' => 'nopw@contoh.id']);
-    $unverified = User::factory()->unverified()->create(['email' => 'unv@contoh.id']);
+    User::factory()->create(['email' => 'nopw@example.test']);
+    $unverified = User::factory()->unverified()->create(['email' => 'unv@example.test']);
     $unverified->forceFill(['password' => 'rahasia12345'])->save();
 
-    $this->postJson('/api/v1/auth/login', ['email' => 'nopw@contoh.id', 'password' => 'apa-saja123'], bffHeaders())->assertUnauthorized();
-    $this->postJson('/api/v1/auth/login', ['email' => 'unv@contoh.id', 'password' => 'rahasia12345'], bffHeaders())->assertUnauthorized();
+    $this->postJson('/api/v1/auth/login', ['email' => 'nopw@example.test', 'password' => 'apa-saja123'], bffHeaders())->assertUnauthorized();
+    $this->postJson('/api/v1/auth/login', ['email' => 'unv@example.test', 'password' => 'rahasia12345'], bffHeaders())->assertUnauthorized();
 });
 
 it('mengatur ulang sandi lewat tautan email dan mencabut sesi lama', function () {
     $user = userWithPassword();
     $oldSession = sessionFor($user);
 
-    $this->postJson('/api/v1/auth/password/forgot', ['email' => 'pw@contoh.id'], bffHeaders())->assertStatus(202);
-    $this->postJson('/api/v1/auth/password/forgot', ['email' => 'siapa@contoh.id'], bffHeaders())->assertStatus(202);
+    $this->postJson('/api/v1/auth/password/forgot', ['email' => 'pw@example.test'], bffHeaders())->assertStatus(202);
+    $this->postJson('/api/v1/auth/password/forgot', ['email' => 'siapa@example.test'], bffHeaders())->assertStatus(202);
     $this->artisan('outbox:dispatch')->assertSuccessful();
 
     $url = Mail::sent(AuthLinkMail::class)->sole()->actionUrl;
-    expect($url)->toStartWith('https://portal.test/masuk/atur-sandi?t=');
+    expect($url)->toStartWith('https://portal.test/masuk/atur-sandi#t=');
     $token = substr($url, -64);
 
     $this->postJson('/api/v1/auth/password/reset', ['token' => $token, 'password' => 'pendek'], bffHeaders())
@@ -77,7 +77,7 @@ it('mengatur ulang sandi lewat tautan email dan mencabut sesi lama', function ()
 
     $this->getJson('/api/v1/me', bffHeaders($oldSession))->assertUnauthorized();
     $this->getJson('/api/v1/me', bffHeaders($res->json('data.session.token')))->assertOk();
-    $this->postJson('/api/v1/auth/login', ['email' => 'pw@contoh.id', 'password' => 'SandiBaru2026'], bffHeaders())->assertOk();
+    $this->postJson('/api/v1/auth/login', ['email' => 'pw@example.test', 'password' => 'SandiBaru2026'], bffHeaders())->assertOk();
 });
 
 it('menandai needs_password setelah verifikasi email untuk akun tanpa sandi', function () {
@@ -109,7 +109,7 @@ it('tidak menyediakan endpoint sandi pada mode email_link', function () {
     config(['bukajalan.login_method' => 'email_link']);
     $session = sessionFor(User::factory()->create());
 
-    $this->postJson('/api/v1/auth/password/forgot', ['email' => 'x@contoh.id'], bffHeaders())->assertNotFound();
+    $this->postJson('/api/v1/auth/password/forgot', ['email' => 'x@example.test'], bffHeaders())->assertNotFound();
     $this->postJson('/api/v1/me/password', ['password' => 'x'], bffHeaders($session))->assertNotFound();
 });
 

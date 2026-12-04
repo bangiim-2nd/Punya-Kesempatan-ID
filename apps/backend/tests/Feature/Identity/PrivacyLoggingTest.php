@@ -18,13 +18,13 @@ it('menyamarkan email, token, dan kunci sensitif', function () {
         datetime: new DateTimeImmutable,
         channel: 'test',
         level: Level::Info,
-        message: "login peserta@contoh.id via https://portal.test/verifikasi-email?t={$token}",
+        message: "login peserta@example.test via https://portal.test/verifikasi-email?t={$token}",
         context: ['email' => 'x@y.id', 'password' => 'rahasia', 'nested' => ['session_token' => 'abc', 'note' => "token {$token}"], 'count' => 3],
     );
 
     $out = (new RedactSensitiveData)($record);
 
-    expect($out->message)->not->toContain('peserta@contoh.id')->not->toContain($token)
+    expect($out->message)->not->toContain('peserta@example.test')->not->toContain($token)
         ->and($out->context['email'])->toBe('[REDACTED]')
         ->and($out->context['password'])->toBe('[REDACTED]')
         ->and($out->context['nested']['session_token'])->toBe('[REDACTED]')
@@ -55,11 +55,11 @@ it('menerapkan redaksi pada channel nyata', function () {
 it('melaporkan QueryException tanpa SQL atau binding', function () {
     Log::spy();
 
-    report(new QueryException('mysql', 'insert into users (email) values (?)', ['bocor@contoh.id'], new PDOException('Duplicate entry')));
+    report(new QueryException('mysql', 'insert into users (email) values (?)', ['bocor@example.test'], new PDOException('Duplicate entry')));
 
     Log::shouldHaveReceived('error')->once()->withArgs(function (string $message, array $context) {
         return $message === 'database.query_failed'
-            && ! str_contains(json_encode($context), 'bocor@contoh.id')
+            && ! str_contains(json_encode($context), 'bocor@example.test')
             && ! str_contains(json_encode($context), 'insert into');
     });
 });

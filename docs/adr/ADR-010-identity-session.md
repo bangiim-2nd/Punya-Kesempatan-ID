@@ -54,3 +54,26 @@
 ## Pertanyaan terbuka
 - Keputusan final email-link vs password (ADR-003).
 - Durasi sesi 7 hari: perlu idle timeout tambahan untuk perangkat bersama?
+
+## Addendum 2026-12-06: hasil review bj-qa & bj-privacy-guard
+Sudah diperbaiki:
+1. **Rate limit per klien, bukan per BFF (BLOCKER).** BFF meneruskan IP pengunjung lewat `X-Client-IP`, dan backend hanya mempercayainya pada request yang lolos `VerifyBffRequest` (`ClientIp::of`).
+   - **Syarat deploy:** reverse proxy di depan Next WAJIB *menimpa* `X-Forwarded-For`/`X-Real-IP` dari klien, bukan menambahkannya. Ini dicatat untuk runbook E08.
+2. **Token di fragment** (`/verifikasi-email#t=…`, `/masuk/atur-sandi#t=…`). Fragment tidak pernah dikirim ke server, jadi tidak tercatat di access log proxy/CDN.
+3. **Throttle tautan email dua lapis:** per (email + IP klien) 3/jam dan per email 10/jam. Pihak lain tidak bisa menghabiskan kuota pemilik akun.
+4. **Mode password:** maksimal 5 gagal per 15 menit per akun, dengan respons 401 yang identik (anti credential stuffing).
+5. **`EmailVerified` dipicu saat reset sandi** memverifikasi email (kontrak E04). Konsumsi token dan pembaruan user berjalan dalam satu transaksi.
+6. **`hasRoleForLab(role, Lab)`:** program induk diambil dari DB, tidak dari pemanggil.
+7. **Redaksi log:** objek exception (pesan, `previous`, trace tanpa argumen), `token=` dalam teks bebas, `#t=`, dan channel `emergency`.
+8. **Fail-fast dibalik:** semua env kecuali local/testing diperiksa. Level log di dalam stack, secret `test-`/`ci-`, dan `BJ_PORTAL_URL` wajib https.
+9. **Outbox:** penerima hilang/nonaktif langsung `failed`/`RECIPIENT_GONE`. Lease diuji.
+10. **BFF:** `safeNext` tahan karakter kontrol. Login baru mencabut sesi lama di cookie. Cookie `__Host-bj_sid` di production.
+
+Deviasi yang disengaja:
+- **CSRF** memakai Origin/`Sec-Fetch-Site` + JSON wajib + SameSite=Lax, bukan token double-submit (critical-patterns §8). Lapisan ini setara untuk API JSON same-origin tanpa form HTML.
+
+Ditunda (tercatat):
+- **E04:** unique consent aktif (race `grant`), listener `EmailVerified` idempoten (event juga muncul pada setiap login email-link), atestasi usia, Idempotency-Key.
+- **E06:** listener `ConsentWithdrawn` (hentikan pengingat), retensi `notification_outbox`.
+- **E07:** login admin + MFA, audit perubahan role.
+- **E08:** timeout SMTP di bawah lease outbox, trigger DB append-only consent, idle timeout sesi, mitigasi timing INSERT outbox, `zend.exception_ignore_args=On`, runbook proxy.

@@ -6,7 +6,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { safeNext } from "@/components/auth/ui";
 import { isSameOriginRequest } from "./csrf";
-import { forwardSessionIssuing, logout, proxyMe } from "./handlers";
+import { forwardPublicMutation, forwardSessionIssuing, logout, proxyMe } from "./handlers";
 
 const ORIGIN = "https://portal.test";
 const TOKEN = "A".repeat(64);
@@ -181,5 +181,88 @@ describe("csrf & redirect", () => {
 
   it("mengizinkan path internal", () => {
     expect(safeNext("/buka-jalan/00")).toBe("/buka-jalan/00");
+  });
+});
+
+describe("hardening review E03", () => {
+  it.each(["/\t/evil.example", "/\n/evil.example", "/\r\n/evil.example", "/%09/evil.example", "/\/evil.example"])(
+    "mencegah open redirect berkarakter kontrol: %j",
+    (n) => {
+      expect(safeNext(decodeURIComponent(n))).toBe("/buka-jalan/paspor");
+    },
+  );
+
+  it("mempertahankan query & hash pada path internal", () => {
+    expect(safeNext("/buka-jalan/00?lab=career#registrasi")).toBe("/buka-jalan/00?lab=career#registrasi");
+  });
+
+  it("meneruskan IP klien dari proxy sebagai X-Client-IP", async () => {
+    fetchMock.mockResolvedValue(upstreamJson({ data: { status: "link_sent" } }, 202));
+
+    await forwardSessionIssuing(
+      req("/api/bff/auth/login", { body: { email: "a@b.id" }, headers: { "x-forwarded-for": "203.0.113.7, 10.0.0.1" } }),
+      "auth/login",
+    );
+
+    expect(new Headers((fetchMock.mock.calls[0][1] as RequestInit).headers).get("x-client-ip")).toBe("203.0.113.7");
+  });
+
+  it("tidak meneruskan X-Client-IP yang bukan format IP", async () => {
+    fetchMock.mockResolvedValue(upstreamJson({ data: {} }, 202));
+
+    await forwardSessionIssuing(
+      req("/api/bff/auth/login", { body: {}, headers: { "x-forwarded-for": "<script>" } }),
+      "auth/login",
+    );
+
+    expect(new Headers((fetchMock.mock.calls[0][1] as RequestInit).headers).get("x-client-ip")).toBeNull();
+  });
+
+  it("mencabut sesi lama saat login baru menimpa cookie", async () => {
+    const NEW = "B".repeat(64);
+    fetchMock
+      .mockResolvedValueOnce(upstreamJson({ data: { status: "verified", session: { token: NEW, expires_at: "2030-01-01T00:00:00Z" } } }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    const res = await forwardSessionIssuing(
+      req("/api/bff/auth/verify", { body: { token: "x".repeat(64) }, cookie: `bj_sid=${TOKEN}` }),
+      "auth/verify-email",
+    );
+
+    expect(fetchMock.mock.calls[1][0]).toBe("http://backend.internal/api/v1/auth/logout");
+    expect(new Headers((fetchMock.mock.calls[1][1] as RequestInit).headers).get("x-session-ref")).toBe(TOKEN);
+    expect(res.headers.get("set-cookie")).toContain(`bj_sid=${NEW}`);
+  });
+
+  it("mengembalikan 503 saat backend mati pada proxy", async () => {
+    fetchMock.mockRejectedValue(new Error("ECONNREFUSED"));
+    const res = await proxyMe(req("/api/bff/me", { method: "GET", cookie: `bj_sid=${TOKEN}` }), ["me"]);
+    expect(res.status).toBe(503);
+  });
+
+  it("menolak Origin null dan path ter-encode yang memuat titik", async () => {
+    const nullOrigin = await forwardSessionIssuing(
+      req("/api/bff/auth/login", { body: {}, headers: { origin: "null" } }),
+      "auth/login",
+    );
+    expect(nullOrigin.status).toBe(403);
+
+    const traversal = await proxyMe(
+      req("/api/bff/x", { method: "GET", cookie: `bj_sid=${TOKEN}` }),
+      ["me", decodeURIComponent("consents%2F..%2F..%2Fauth")],
+    );
+    expect(traversal.status).toBe(404);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("forwardPublicMutation", () => {
+  it("menolak lintas origin tanpa memanggil backend", async () => {
+    const res = await forwardPublicMutation(
+      req("/api/bff/auth/password/forgot", { body: { email: "a@b.id" }, headers: { origin: "https://evil.example" } }),
+      "auth/password/forgot",
+    );
+    expect(res.status).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

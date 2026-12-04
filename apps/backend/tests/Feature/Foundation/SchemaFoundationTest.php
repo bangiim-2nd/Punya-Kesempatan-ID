@@ -37,10 +37,10 @@ it('memakai ULID valid untuk seed referensi', function () {
 });
 
 it('menormalkan email dan menolak duplikat akun', function () {
-    $user = User::factory()->create(['email' => '  Peserta@Contoh.ID ']);
-    expect($user->normalized_email)->toBe('peserta@contoh.id');
+    $user = User::factory()->create(['email' => '  Peserta@Example.TEST ']);
+    expect($user->normalized_email)->toBe('peserta@example.test');
 
-    User::factory()->create(['email' => 'peserta@contoh.id']);
+    User::factory()->create(['email' => 'peserta@example.test']);
 })->throws(QueryException::class);
 
 it('menyimpan data pengguna minimal tanpa atribut sensitif atau politik (AC16)', function () {

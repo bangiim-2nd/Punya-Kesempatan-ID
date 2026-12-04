@@ -3,7 +3,11 @@
  * NEXT_PUBLIC_ — secret dan URL internal tidak pernah ke bundle browser (ADR-003).
  */
 
-export const SESSION_COOKIE = "bj_sid";
+/**
+ * Production: prefix `__Host-` (wajib Secure, Path=/, tanpa Domain) mencegah cookie
+ * ditimpa subdomain. Dev (http) memakai nama biasa karena tidak Secure.
+ */
+export const SESSION_COOKIE = process.env.NODE_ENV === "production" ? "__Host-bj_sid" : "bj_sid";
 
 export function backendUrl(): string {
   const url = process.env.BACKEND_INTERNAL_URL;

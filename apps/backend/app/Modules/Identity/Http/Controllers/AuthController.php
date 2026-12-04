@@ -7,13 +7,14 @@ use App\Modules\Identity\Contracts\LoginMethod;
 use App\Modules\Identity\Events\EmailVerified;
 use App\Modules\Identity\Services\SessionManager;
 use App\Modules\Identity\Services\TokenService;
+use App\Modules\Identity\Support\ClientIp;
+use App\Modules\Identity\Support\EmailSendThrottle;
 use App\Modules\Notification\Services\OutboxWriter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -59,17 +60,29 @@ class AuthController extends Controller
     {
         $data = $request->validate(['token' => ['required', 'string', 'size:64']]);
 
-        $token = $this->tokens->consume($data['token'], ['verify_email', 'login']);
-        if ($token === null || ! $token->user?->isActive()) {
+        // Konsumsi token + tandai terverifikasi dalam SATU transaksi (review QA E03 M4):
+        // bila penyimpanan gagal, token tidak ikut terbakar.
+        $token = DB::transaction(function () use ($data) {
+            $token = $this->tokens->consume($data['token'], ['verify_email', 'login']);
+            if ($token === null || ! $token->user?->isActive()) {
+                return null;
+            }
+
+            if ($token->user->email_verified_at === null) {
+                $token->user->forceFill(['email_verified_at' => now()])->save();
+            }
+
+            // Listener E04 wajib idempoten: event juga muncul pada setiap login email-link.
+            DB::afterCommit(fn () => event(new EmailVerified($token->user->id, $token->purpose)));
+
+            return $token;
+        });
+
+        if ($token === null) {
             return $this->invalidToken();
         }
 
         $user = $token->user;
-        if ($user->email_verified_at === null) {
-            $user->forceFill(['email_verified_at' => now()])->save();
-        }
-
-        DB::afterCommit(fn () => event(new EmailVerified($user->id, $token->purpose)));
 
         return $this->sessionResponse($user, [
             'status' => 'verified',
@@ -85,9 +98,8 @@ class AuthController extends Controller
         $data = $request->validate(['email' => ['required', 'string', 'email:rfc', 'max:120']]);
 
         $normalized = User::normalizeEmail($data['email']);
-        $key = 'pw-reset:'.hash('sha256', $normalized);
 
-        if (RateLimiter::attempt($key, (int) config('bukajalan.email_verification.resend_per_hour', 3), fn () => true, 3600)) {
+        if (EmailSendThrottle::allow('pw-reset', $normalized, ClientIp::of($request))) {
             $user = User::query()->where('normalized_email', $normalized)->first();
             if ($user?->isActive()) {
                 $outbox->enqueue($user, 'auth.password_reset', 'auth.password_reset:'.$user->id.':'.Str::ulid());
@@ -106,19 +118,33 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'max:200', Password::min((int) config('bukajalan.password.min_length'))->letters()->numbers()],
         ]);
 
-        $token = $this->tokens->consume($data['token'], ['password_reset']);
-        if ($token === null || ! $token->user?->isActive()) {
+        $user = DB::transaction(function () use ($data) {
+            $token = $this->tokens->consume($data['token'], ['password_reset']);
+            if ($token === null || ! $token->user?->isActive()) {
+                return null;
+            }
+
+            $user = $token->user;
+            $newlyVerified = $user->email_verified_at === null;
+            $user->forceFill([
+                'password' => $data['password'],
+                'email_verified_at' => $user->email_verified_at ?? now(),
+            ])->save();
+
+            // Tautan sandi membuktikan kepemilikan email → kontrak E04 (review QA E03 P2).
+            if ($newlyVerified) {
+                DB::afterCommit(fn () => event(new EmailVerified($user->id, 'password_reset')));
+            }
+
+            // Ganti sandi = cabut semua sesi lama.
+            $this->sessions->revokeAllFor($user);
+
+            return $user;
+        });
+
+        if ($user === null) {
             return $this->invalidToken();
         }
-
-        $user = $token->user;
-        $user->forceFill([
-            'password' => $data['password'],
-            'email_verified_at' => $user->email_verified_at ?? now(),
-        ])->save();
-
-        // Ganti sandi = cabut semua sesi lama.
-        $this->sessions->revokeAllFor($user);
 
         return $this->sessionResponse($user, ['status' => 'password_set']);
     }

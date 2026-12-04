@@ -38,23 +38,42 @@ class AppServiceProvider extends ServiceProvider
      */
     private function assertSafeDeploymentConfig(): void
     {
-        if (! $this->app->environment(['production', 'staging'])) {
+        // Dibalik (review privacy E03 B5): SEMUA environment diperiksa kecuali local/testing,
+        // sehingga nama env tak terduga (mis. "prod", "demo") tidak lolos diam-diam.
+        if ($this->app->environment(['local', 'testing'])) {
             return;
         }
 
         $secret = (string) config('bukajalan.bff_service_secret');
+        $portal = (string) config('bukajalan.portal_url');
 
         $problems = array_keys(array_filter([
             'APP_DEBUG harus false' => (bool) config('app.debug'),
-            'LOG_LEVEL tidak boleh debug' => config('logging.channels.'.config('logging.default').'.level') === 'debug',
+            'LOG_LEVEL tidak boleh debug' => in_array('debug', $this->effectiveLogLevels(), true),
             'MAIL_MAILER tidak boleh log/array' => in_array(config('mail.default'), ['log', 'array'], true),
             'SESSION_SECURE_COOKIE harus true' => config('session.secure') !== true,
             'SESSION_ENCRYPT harus true' => config('session.encrypt') !== true,
-            'BFF_SERVICE_SECRET minimal 32 karakter dan bukan placeholder' => strlen($secret) < 32 || str_starts_with($secret, 'change-me'),
+            'BFF_SERVICE_SECRET minimal 32 karakter dan bukan placeholder/test' => strlen($secret) < 32
+                || preg_match('/^(change-me|test-|ci-)/i', $secret) === 1,
+            'BJ_PORTAL_URL harus https' => ! str_starts_with($portal, 'https://'),
         ]));
 
         if ($problems !== []) {
             throw new RuntimeException('Konfigurasi deployment tidak aman: '.implode('; ', $problems).'.');
         }
+    }
+
+    /**
+     * Level efektif channel default; untuk driver `stack`, level setiap channel di dalamnya.
+     *
+     * @return list<string|null>
+     */
+    private function effectiveLogLevels(): array
+    {
+        $default = (string) config('logging.default');
+        $channel = (array) config("logging.channels.{$default}", []);
+        $names = ($channel['driver'] ?? null) === 'stack' ? (array) ($channel['channels'] ?? []) : [$default];
+
+        return array_map(fn ($name) => config("logging.channels.{$name}.level"), $names);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Modules\Catalog\Models\Lab;
 use App\Modules\Identity\Models\Consent;
 use App\Modules\Identity\Models\RoleAssignment;
 use Database\Factories\UserFactory;
@@ -102,13 +103,22 @@ class User extends Authenticatable
     /**
      * Role yang berlaku untuk sebuah lab: assignment pada lab itu, atau pada
      * program induknya bila role tersebut boleh ber-scope program.
+     *
+     * Menerima model Lab — program induk SELALU diambil dari DB, tidak pernah dari
+     * input pemanggil (review E03: mencegah lintas-program lewat program_id palsu).
      */
-    public function hasRoleForLab(string $role, string $labId, string $programId): bool
+    public function hasRoleForLab(string $role, Lab $lab): bool
     {
+        $programId = (string) Lab::query()->whereKey($lab->getKey())->value('program_id');
+
+        if ($programId === '') {
+            return false;
+        }
+
         return $this->roleAssignments()
             ->where('role', $role)
             ->where(fn ($q) => $q
-                ->where(fn ($q) => $q->where('scope_type', 'lab')->where('scope_key', $labId))
+                ->where(fn ($q) => $q->where('scope_type', 'lab')->where('scope_key', $lab->getKey()))
                 ->orWhere(fn ($q) => $q->where('scope_type', 'program')->where('scope_key', $programId)))
             ->exists();
     }

@@ -4,9 +4,10 @@ namespace App\Modules\Identity\LoginMethods;
 
 use App\Models\User;
 use App\Modules\Identity\Contracts\LoginMethod;
+use App\Modules\Identity\Support\ClientIp;
+use App\Modules\Identity\Support\EmailSendThrottle;
 use App\Modules\Identity\Support\LoginResult;
 use App\Modules\Notification\Services\OutboxWriter;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
 /**
@@ -32,11 +33,8 @@ final class EmailLinkLoginMethod implements LoginMethod
     {
         $normalized = User::normalizeEmail($input['email']);
 
-        // Throttle per email: diam-diam (tetap 202) agar tidak membedakan akun.
-        $key = 'login-link:'.hash('sha256', $normalized);
-        $allowed = RateLimiter::attempt($key, (int) config('bukajalan.email_verification.resend_per_hour', 3), fn () => true, 3600);
-
-        if ($allowed) {
+        // Throttle email+IP klien dan email global: diam-diam (tetap 202) agar tidak membedakan akun.
+        if (EmailSendThrottle::allow('login-link', $normalized, ClientIp::of(request()))) {
             $user = User::query()->where('normalized_email', $normalized)->first();
 
             if ($user?->isActive()) {

@@ -150,6 +150,7 @@ return [
         ],
 
         'emergency' => [
+            'tap' => [RedactLogTap::class],
             'path' => storage_path('logs/laravel.log'),
         ],
 

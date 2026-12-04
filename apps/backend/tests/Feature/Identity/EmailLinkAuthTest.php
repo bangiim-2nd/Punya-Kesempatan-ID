@@ -24,16 +24,16 @@ function sendOutboxAndExtractToken(): string
 
     $mail = Mail::sent(AuthLinkMail::class)->last();
     expect($mail)->not->toBeNull();
-    preg_match('/[?&]t=([A-Za-z0-9]{64})$/', $mail->actionUrl, $m);
+    preg_match('/#t=([A-Za-z0-9]{64})$/', $mail->actionUrl, $m);
 
     return $m[1];
 }
 
 it('menolak panggilan auth tanpa secret BFF yang benar', function () {
-    $this->postJson('/api/v1/auth/login', ['email' => 'a@contoh.id'])
+    $this->postJson('/api/v1/auth/login', ['email' => 'a@example.test'])
         ->assertUnauthorized()->assertJsonPath('error.code', 'UNAUTHENTICATED');
 
-    $this->postJson('/api/v1/auth/login', ['email' => 'a@contoh.id'], ['X-BFF-Auth' => 'salah'])
+    $this->postJson('/api/v1/auth/login', ['email' => 'a@example.test'], ['X-BFF-Auth' => 'salah'])
         ->assertUnauthorized();
 });
 
@@ -42,10 +42,10 @@ it('melaporkan mekanisme login yang aktif', function () {
 });
 
 it('memberi respons identik untuk email terdaftar dan tidak terdaftar (anti-enumerasi)', function () {
-    User::factory()->create(['email' => 'ada@contoh.id']);
+    User::factory()->create(['email' => 'ada@example.test']);
 
-    $known = $this->postJson('/api/v1/auth/login', ['email' => 'ADA@contoh.id '], bffHeaders());
-    $unknown = $this->postJson('/api/v1/auth/login', ['email' => 'tidak-ada@contoh.id'], bffHeaders());
+    $known = $this->postJson('/api/v1/auth/login', ['email' => 'ADA@example.test '], bffHeaders());
+    $unknown = $this->postJson('/api/v1/auth/login', ['email' => 'tidak-ada@example.test'], bffHeaders());
 
     $known->assertStatus(202);
     $unknown->assertStatus(202);
@@ -54,16 +54,16 @@ it('memberi respons identik untuk email terdaftar dan tidak terdaftar (anti-enum
 });
 
 it('tidak mengirim tautan untuk akun nonaktif', function () {
-    User::factory()->create(['email' => 'off@contoh.id', 'status' => 'disabled']);
+    User::factory()->create(['email' => 'off@example.test', 'status' => 'disabled']);
 
-    $this->postJson('/api/v1/auth/login', ['email' => 'off@contoh.id'], bffHeaders())->assertStatus(202);
+    $this->postJson('/api/v1/auth/login', ['email' => 'off@example.test'], bffHeaders())->assertStatus(202);
 
     expect(DB::table('notification_outbox')->count())->toBe(0);
 });
 
 it('membuat token saat email dikirim dan hanya menyimpan hash-nya', function () {
-    User::factory()->create(['email' => 'p@contoh.id']);
-    $this->postJson('/api/v1/auth/login', ['email' => 'p@contoh.id'], bffHeaders());
+    User::factory()->create(['email' => 'p@example.test']);
+    $this->postJson('/api/v1/auth/login', ['email' => 'p@example.test'], bffHeaders());
 
     // Sebelum dikirim: belum ada token sama sekali; outbox tanpa payload.
     expect(DB::table('email_verification_tokens')->count())->toBe(0);
@@ -71,8 +71,9 @@ it('membuat token saat email dikirim dan hanya menyimpan hash-nya', function () 
     $token = sendOutboxAndExtractToken();
     $mail = Mail::sent(AuthLinkMail::class)->last();
 
-    expect($mail->actionUrl)->toStartWith('https://portal.test/verifikasi-email?t=')
-        ->and($mail->hasTo('p@contoh.id'))->toBeTrue()
+    expect($mail->actionUrl)->toStartWith('https://portal.test/verifikasi-email#t=')
+        ->and($mail->actionUrl)->not->toContain('?t=')
+        ->and($mail->hasTo('p@example.test'))->toBeTrue()
         ->and(DB::table('email_verification_tokens')->value('token_hash'))->toBe(TokenService::hash($token))
         ->and(DB::table('email_verification_tokens')->where('token_hash', $token)->exists())->toBeFalse()
         ->and(DB::table('notification_outbox')->value('status'))->toBe('sent');
@@ -80,8 +81,8 @@ it('membuat token saat email dikirim dan hanya menyimpan hash-nya', function () 
 
 it('mengonsumsi token sekali via POST, memverifikasi email, dan membuka sesi', function () {
     Event::fake([EmailVerified::class]);
-    $user = User::factory()->unverified()->create(['email' => 'v@contoh.id']);
-    $this->postJson('/api/v1/auth/login', ['email' => 'v@contoh.id'], bffHeaders());
+    $user = User::factory()->unverified()->create(['email' => 'v@example.test']);
+    $this->postJson('/api/v1/auth/login', ['email' => 'v@example.test'], bffHeaders());
     $token = sendOutboxAndExtractToken();
 
     $res = $this->postJson('/api/v1/auth/verify-email', ['token' => $token], bffHeaders())->assertOk();
@@ -118,18 +119,18 @@ it('membatalkan tautan lama saat tautan baru diterbitkan', function () {
 });
 
 it('membatasi pengiriman tautan per email tanpa mengubah respons', function () {
-    User::factory()->create(['email' => 'spam@contoh.id']);
+    User::factory()->create(['email' => 'spam@example.test']);
 
     foreach (range(1, 5) as $_) {
-        $this->postJson('/api/v1/auth/login', ['email' => 'spam@contoh.id'], bffHeaders())->assertStatus(202);
+        $this->postJson('/api/v1/auth/login', ['email' => 'spam@example.test'], bffHeaders())->assertStatus(202);
     }
 
     expect(DB::table('notification_outbox')->count())->toBe(3);
 });
 
 it('mewajibkan sesi untuk /me dan hanya mengembalikan data milik sendiri (AC06)', function () {
-    $a = User::factory()->create(['name' => 'Peserta A', 'email' => 'a@contoh.id']);
-    User::factory()->create(['name' => 'Peserta B', 'email' => 'b@contoh.id']);
+    $a = User::factory()->create(['name' => 'Peserta A', 'email' => 'a@example.test']);
+    User::factory()->create(['name' => 'Peserta B', 'email' => 'b@example.test']);
 
     $this->getJson('/api/v1/me', bffHeaders())->assertUnauthorized();
 

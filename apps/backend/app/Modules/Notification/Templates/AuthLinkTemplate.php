@@ -58,7 +58,9 @@ final class AuthLinkTemplate implements OutboxTemplate
             greetingName: $recipient->name,
             intro: $this->intro,
             actionLabel: $this->actionLabel,
-            actionUrl: $base.$this->path.'?t='.$token,
+            // Token di FRAGMENT (#t=), bukan query: fragment tidak pernah dikirim ke
+            // server, jadi tidak tercatat di access log proxy/CDN (review privacy E03 B2).
+            actionUrl: $base.$this->path.'#t='.$token,
             ttlMinutes: (int) config('bukajalan.email_verification.ttl_minutes', 30),
         ))->to($recipient->email, $recipient->name);
     }

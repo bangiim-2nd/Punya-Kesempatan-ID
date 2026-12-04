@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { backendFetch, bffError } from "./backend";
+import { backendFetch, bffError, clientIpOf } from "./backend";
 import { SESSION_COOKIE, siteOrigin } from "./config";
 import { isJsonRequest, isSameOriginRequest } from "./csrf";
 import { clearSessionCookie, setSessionCookie } from "./session-cookie";
@@ -38,7 +38,7 @@ export async function forwardSessionIssuing(req: NextRequest, backendPath: strin
 
   let upstream: Response;
   try {
-    upstream = await backendFetch(backendPath, { method: "POST", body: await readJson(req) });
+    upstream = await backendFetch(backendPath, { method: "POST", body: await readJson(req), clientIp: clientIpOf(req) });
   } catch {
     return bffError(503, "BACKEND_UNAVAILABLE", "Layanan sedang tidak dapat dihubungi. Coba lagi.");
   }
@@ -52,6 +52,13 @@ export async function forwardSessionIssuing(req: NextRequest, backendPath: strin
 
   const res = NextResponse.json(body, { status: upstream.status, headers: NO_STORE });
   if (upstream.ok && session?.token && session.expires_at) {
+    // Sesi lama di cookie yang akan ditimpa dicabut di server (review QA E03 M5).
+    const previous = req.cookies.get(SESSION_COOKIE)?.value;
+    if (previous && previous !== session.token) {
+      await backendFetch("auth/logout", { method: "POST", body: {}, sessionToken: previous, clientIp: clientIpOf(req) }).catch(
+        () => null,
+      );
+    }
     setSessionCookie(res, session.token, session.expires_at);
   }
   return res;
@@ -63,7 +70,7 @@ export async function forwardPublicMutation(req: NextRequest, backendPath: strin
   if (blocked) return blocked;
 
   try {
-    const upstream = await backendFetch(backendPath, { method: "POST", body: await readJson(req) });
+    const upstream = await backendFetch(backendPath, { method: "POST", body: await readJson(req), clientIp: clientIpOf(req) });
     return new NextResponse(upstream.body, {
       status: upstream.status,
       headers: { "Content-Type": "application/json", ...NO_STORE },
@@ -80,7 +87,7 @@ export async function logout(req: NextRequest): Promise<Response> {
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   if (token) {
     // Revoke di server; abaikan kegagalan jaringan — cookie tetap dihapus.
-    await backendFetch("auth/logout", { method: "POST", body: {}, sessionToken: token }).catch(() => null);
+    await backendFetch("auth/logout", { method: "POST", body: {}, sessionToken: token, clientIp: clientIpOf(req) }).catch(() => null);
   }
 
   const res = NextResponse.json({ data: { status: "logged_out" } }, { headers: NO_STORE });
@@ -114,6 +121,7 @@ export async function proxyMe(req: NextRequest, segments: string[]): Promise<Res
       method: req.method,
       body: req.method === "GET" ? undefined : await readJson(req),
       sessionToken: token,
+      clientIp: clientIpOf(req),
     });
   } catch {
     return bffError(503, "BACKEND_UNAVAILABLE", "Layanan sedang tidak dapat dihubungi. Coba lagi.");
