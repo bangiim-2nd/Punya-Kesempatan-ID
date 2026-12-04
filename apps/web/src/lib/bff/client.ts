@@ -47,3 +47,32 @@ export async function bffPost<T = Record<string, unknown>>(
     fields: json.error?.fields ?? {},
   };
 }
+
+/** PUT same-origin ke BFF (mis. memilih jalur paspor). */
+export async function bffPut<T = Record<string, unknown>>(path: string, body: unknown): Promise<BffResult<T>> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/bff/${path}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return { ok: false, status: 0, code: "NETWORK", message: "Koneksi terputus. Periksa internet lalu coba lagi.", fields: {} };
+  }
+
+  const json = (await res.json().catch(() => ({}))) as {
+    data?: T;
+    error?: { code?: string; message?: string; fields?: Record<string, string[]> };
+  };
+  if (res.ok) return { ok: true, status: res.status, data: (json.data ?? {}) as T };
+
+  return {
+    ok: false,
+    status: res.status,
+    code: json.error?.code ?? "ERROR",
+    message: json.error?.fields?.selected_path?.[0] ?? json.error?.message ?? "Terjadi kesalahan. Coba lagi.",
+    fields: json.error?.fields ?? {},
+  };
+}

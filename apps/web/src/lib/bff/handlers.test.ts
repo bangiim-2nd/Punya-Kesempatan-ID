@@ -266,3 +266,29 @@ describe("forwardPublicMutation", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("paspor (E05)", () => {
+  it("meneruskan PUT jalur paspor ber-sesi dengan CSRF", async () => {
+    fetchMock.mockResolvedValue(upstreamJson({ data: { selected_path: "skill" } }));
+
+    const res = await proxyMe(
+      req("/api/bff/me/passports/01abc/path", { method: "PUT", body: { selected_path: "skill" }, cookie: `bj_sid=${TOKEN}` }),
+      ["me", "passports", "01abc", "path"],
+    );
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+
+    expect(res.status).toBe(200);
+    expect(url).toBe("http://backend.internal/api/v1/me/passports/01abc/path");
+    expect(init.method).toBe("PUT");
+    expect(new Headers(init.headers).get("x-session-ref")).toBe(TOKEN);
+  });
+
+  it("menolak PUT lintas origin", async () => {
+    const res = await proxyMe(
+      req("/api/bff/me/passports/01abc/path", { method: "PUT", body: {}, cookie: `bj_sid=${TOKEN}`, headers: { origin: "https://evil.example" } }),
+      ["me", "passports", "01abc", "path"],
+    );
+    expect(res.status).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

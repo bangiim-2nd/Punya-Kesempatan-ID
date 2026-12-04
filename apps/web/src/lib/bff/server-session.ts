@@ -96,3 +96,46 @@ export async function getJoiningInfo(registrationId: string): Promise<{ availabl
   if (!res.ok) return null;
   return ((await res.json()) as { data: { available: boolean; joining_info: string | null } }).data;
 }
+
+export type PassportPath = "career" | "skill" | "business" | "access" | "social_project";
+
+export type PassportMission = {
+  code: "explore" | "connect" | "start";
+  stamp_label: "Explorer" | "Connector" | "Starter";
+  awarded: boolean;
+  awarded_at: string | null;
+  claimable_by_participant: boolean;
+};
+
+export type PassportView = {
+  id: string;
+  program: { slug: string; title: string; starts_at: string | null };
+  lab: { code: string; title: string };
+  selected_path: PassportPath | null;
+  path_updated_at: string | null;
+  progress: { stamps: number; total: 3; percent: 0 | 33 | 67 | 100 };
+  missions: PassportMission[];
+};
+
+/**
+ * Paspor aktif terbaru milik pengguna (owner + registrasi confirmed + paspor active).
+ * "anon" = tidak masuk; "none" = belum punya paspor aktif. Melempar bila backend mati.
+ */
+export async function getMyPassport(): Promise<{ state: "anon" } | { state: "none" } | { state: "ok"; passport: PassportView }> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return { state: "anon" };
+
+  const list = await backendFetch("me/passports", { sessionToken: token });
+  if (list.status === 401) return { state: "anon" };
+  if (!list.ok) throw new Error(`me/passports: ${list.status}`);
+
+  const rows = ((await list.json()) as { data: { id: string }[] }).data;
+  if (rows.length === 0) return { state: "none" };
+
+  const res = await backendFetch(`me/passports/${rows[0].id}`, { sessionToken: token });
+  if (res.status === 401) return { state: "anon" };
+  if (res.status === 404) return { state: "none" };
+  if (!res.ok) throw new Error(`me/passports/{id}: ${res.status}`);
+
+  return { state: "ok", passport: ((await res.json()) as { data: PassportView }).data };
+}

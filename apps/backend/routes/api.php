@@ -4,6 +4,8 @@ use App\Modules\Catalog\Http\Controllers\PublicCatalogController;
 use App\Modules\Identity\Http\Controllers\AuthController;
 use App\Modules\Identity\Http\Controllers\MeController;
 use App\Modules\Identity\Http\Middleware\VerifyBffRequest;
+use App\Modules\Opportunity\Http\Controllers\OpportunityController;
+use App\Modules\Passport\Http\Controllers\PassportController;
 use App\Modules\Registration\Http\Controllers\RegistrationController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,6 +21,7 @@ Route::middleware('throttle:public-read')->group(function () {
     Route::get('programs/{slug}/labs', [PublicCatalogController::class, 'labs']);
     Route::get('programs/{slug}/agenda', [PublicCatalogController::class, 'agenda']);
     Route::get('auth/config', [AuthController::class, 'config']);
+    Route::get('programs/{slug}/opportunities', [OpportunityController::class, 'index']);
 });
 
 // Autentikasi — hanya BFF.
@@ -50,4 +53,10 @@ Route::middleware([VerifyBffRequest::class, 'auth:participant'])->prefix('me')->
     Route::get('registrations', [RegistrationController::class, 'index']);
     Route::post('registrations/{id}/cancel', [RegistrationController::class, 'cancel'])->middleware('idempotency:required');
     Route::get('registrations/{id}/joining-info', [RegistrationController::class, 'joiningInfo']);
+
+    // Digital Passport (E05). Tidak ada endpoint stempel — stempel hanya dari domain event (AC07).
+    Route::get('passports', [PassportController::class, 'index']);
+    Route::get('passports/{id}', [PassportController::class, 'show']);
+    Route::get('passports/{id}/missions', [PassportController::class, 'missions']);
+    Route::put('passports/{id}/path', [PassportController::class, 'selectPath'])->middleware('idempotency');
 });

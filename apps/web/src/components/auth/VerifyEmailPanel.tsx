@@ -40,7 +40,7 @@ export function VerifyEmailPanel() {
       return;
     }
     // Verifikasi pendaftaran → halaman status program; selain itu paspor. Tetap divalidasi safeNext.
-    router.replace(res.data.needs_password ? "/buka-jalan/paspor?atur-sandi=1" : safeNext(res.data.next_path));
+    router.replace(res.data.needs_password ? "/buka-jalan/paspor/saya?atur-sandi=1" : safeNext(res.data.next_path));
     router.refresh();
   }
 

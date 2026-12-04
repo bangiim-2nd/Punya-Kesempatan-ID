@@ -3,14 +3,14 @@
 Monorepo Buka Jalan (Blueprint v1.1, `docs/architecture/BLUEPRINT_BUKA_JALAN_V1.1.md`).
 Punya Kesempatan Sama = gagasan payung; **Buka Jalan = satu-satunya produk**.
 
-Status: **E01 Foundation, E02 Portal publik, E03 Identity, E04 Registrasi** (login dapat dikonfigurasi: `BJ_LOGIN_METHOD=email_link|password`). Ini masih rancangan TARGET dan belum punya fitur produksi. Label demo tetap tampil sampai program resmi dikonfirmasi.
+Status: **E01 Foundation, E02 Portal publik, E03 Identity, E04 Registrasi, E05 Digital Passport** (login dapat dikonfigurasi: `BJ_LOGIN_METHOD=email_link|password`). Ini masih rancangan TARGET dan belum punya fitur produksi. Label demo tetap tampil sampai program resmi dikonfirmasi.
 
 | Path | Isi |
 |---|---|
 | `apps/backend` | Laravel 13 API (modular monolith, `app/Modules/*`) + admin Inertia (E07) |
 | `apps/web` | Next.js 16 — portal publik, Digital Passport, BFF |
 | `packages/design-tokens` | Token CSS P1 (`@bukajalan/design-tokens`) |
-| `docs/adr` | ADR-001…011 · `docs/TBD.md` keputusan terbuka §20 |
+| `docs/adr` | ADR-001…012 · `docs/TBD.md` keputusan terbuka §20 |
 
 ## Menjalankan lokal (Laragon / MySQL 8)
 

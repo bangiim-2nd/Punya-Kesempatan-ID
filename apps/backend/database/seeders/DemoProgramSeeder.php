@@ -6,6 +6,7 @@ use App\Modules\Catalog\Models\AgendaItem;
 use App\Modules\Catalog\Models\Lab;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\Program;
+use App\Modules\Opportunity\Models\Opportunity;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -84,6 +85,30 @@ class DemoProgramSeeder extends Seeder
                 ['21:10', 10, 'Opportunity Commitment', 'Informasi tindak lanjut'],
                 ['21:20', 10, 'Evaluasi & Closing', 'Penutupan pukul 21.30 WIB'],
             ];
+
+            // Katalog peluang demo = sesi lab program ini sendiri (sesuai contoh P2).
+            // Sumber menunjuk halaman program di portal — tidak ada mitra/URL karangan.
+            $source = rtrim((string) config('bukajalan.portal_url'), '/').'/buka-jalan/00';
+            $opportunities = [
+                ['career', 'Career Lab', 'Review contoh CV, persiapan wawancara, dan memahami persyaratan kerja.', 'Career Action Plan'],
+                ['skill', 'Skill Lab', 'Pemetaan keterampilan dan latihan menyusun jalur belajar.', 'Personal Skill Roadmap'],
+                ['business', 'Creator Lab', 'Diagnosis ide usaha dan latihan menyusun eksperimen sederhana.', 'Business Action Plan'],
+            ];
+            Opportunity::query()->where('program_id', $program->id)->delete();
+            foreach ($opportunities as [$category, $title, $description, $output]) {
+                Opportunity::query()->create([
+                    'program_id' => $program->id,
+                    'category' => $category,
+                    'title' => $title,
+                    'description' => $description,
+                    'output' => $output,
+                    'eligibility' => 'Peserta terkonfirmasi Buka Jalan 00 (contoh/demo).',
+                    'cost_info' => 'Biaya belum ditetapkan penyelenggara.',
+                    'location' => 'Online via Zoom',
+                    'source_url' => $source,
+                    'status' => 'published',
+                ]);
+            }
 
             AgendaItem::query()->where('program_id', $program->id)->delete();
             foreach ($agenda as $i => [$time, $minutes, $title, $description]) {

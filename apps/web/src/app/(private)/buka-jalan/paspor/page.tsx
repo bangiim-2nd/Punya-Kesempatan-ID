@@ -3,119 +3,126 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { FollowUpConsentToggle, LogoutButton } from "@/components/account/AccountActions";
 import { AuthLoading, AuthUnavailable } from "@/components/auth/AuthUnavailable";
-import { SetPasswordForm } from "@/components/auth/PasswordForms";
-import { Eyebrow, Wrap } from "@/components/site/SectionHead";
-import { getCurrentUser, getLoginMethod, getMyRegistrations } from "@/lib/bff/server-session";
+import { Icon } from "@/components/icons";
+import { NoPassport, PATH_LABEL, ProgressCard } from "@/components/passport/PassportParts";
+import { Eyebrow } from "@/components/site/SectionHead";
+import { getMyPassport, type PassportView } from "@/lib/bff/server-session";
+import { formatDate, formatTime } from "@/lib/format";
 
-/**
- * Halaman pribadi: noindex di sini (dan di layout (private)); Cache-Control: no-store +
- * X-Robots-Tag dipasang next.config.ts untuk /buka-jalan/paspor/**. Dengan Cache
- * Components, `force-dynamic` tidak dipakai — render per-request dijamin connection().
- */
+/** Halaman pribadi: noindex (+ no-store dari next.config.ts untuk /buka-jalan/paspor/**). */
 export const metadata: Metadata = {
-  title: "Paspor saya",
+  title: "Beranda",
   robots: { index: false, follow: false, nocache: true },
 };
 
-/**
- * E03: halaman akun minimal di rute paspor (dilindungi sesi). Tampilan Digital
- * Passport lengkap — jalur, stempel, katalog, rencana — dikerjakan di E05.
- */
-const REG_LABEL = {
-  pending_verification: "Menunggu verifikasi email",
-  confirmed: "Terkonfirmasi",
-  waitlisted: "Daftar tunggu",
-  cancelled: "Dibatalkan",
-  expired: "Kedaluwarsa",
-} as const;
+const SELF = "/buka-jalan/paspor";
 
-export default function PasporPage({ searchParams }: PageProps<"/buka-jalan/paspor">) {
+export default function PassportHome() {
   return (
-    <Wrap className="max-w-3xl">
-      <Suspense fallback={<div className="py-16"><AuthLoading /></div>}>
-        <AccountContent searchParams={searchParams} />
-      </Suspense>
-    </Wrap>
+    <Suspense fallback={<div className="py-16"><AuthLoading /></div>}>
+      <Content />
+    </Suspense>
   );
 }
 
-async function AccountContent({ searchParams }: { searchParams: PageProps<"/buka-jalan/paspor">["searchParams"] }) {
-  // WAJIB di luar try/catch: menandai komponen dinamis per-request. Jika sinyal
-  // prerender tertangkap catch, halaman pribadi bisa ter-cache sebagai statis.
-  await connection();
+async function Content() {
+  await connection(); // di luar try: halaman per-request, tidak pernah ter-cache statis
 
-  let current;
-  let config;
-  let registrations;
+  let result;
   try {
-    [current, config, registrations] = await Promise.all([getCurrentUser(), getLoginMethod(), getMyRegistrations()]);
+    result = await getMyPassport();
   } catch {
-    return <div className="py-16"><AuthUnavailable retryHref="/buka-jalan/paspor" /></div>;
+    return <AuthUnavailable retryHref={SELF} />;
   }
+  if (result.state === "anon") redirect(`/masuk?next=${SELF}`);
+  if (result.state === "none") return <NoPassport />;
 
-  if (!current) redirect("/masuk?next=/buka-jalan/paspor");
+  return <Home passport={result.passport} />;
+}
 
-  const { me, consents } = current;
-  const followUpActive = consents.some((c) => c.purpose === "follow_up" && c.active);
-  const promptPassword = me.login_method === "password" && !me.has_password;
-  const askedForPassword = (await searchParams)["atur-sandi"] === "1";
+const QUICK = [
+  { path: "career", icon: "brief", tone: "bg-[#fbe4d4] text-deep", hint: "Persiapan kerja & CV" },
+  { path: "skill", icon: "book", tone: "bg-[#e8efff] text-blue", hint: "Belajar & portofolio" },
+  { path: "business", icon: "bulb", tone: "bg-[#e3f3e9] text-green", hint: "Ide & karya" },
+] as const;
 
+function Home({ passport }: { passport: PassportView }) {
   return (
-    <div className="grid gap-4 py-8 sm:py-12">
-      <section aria-labelledby="akun-title" className="rounded-bj bg-ink p-6 text-white sm:p-8">
-        <Eyebrow className="text-[#ffac81]">Digital Passport</Eyebrow>
-        <h1 id="akun-title" className="mt-2.5 font-display text-[clamp(28px,5vw,40px)] font-extrabold leading-tight tracking-[-0.035em]">
-          Halo, {me.name}.
-        </h1>
-        <p className="mt-2 text-sm text-[#d5d9dd]">Masuk sebagai {me.email}</p>
-        <p className="mt-4 rounded-[9px] bg-white/10 px-3 py-2.5 text-sm text-[#f7f4ee]">
-          Paspor Explore → Connect → Start aktif untuk registrasi yang terkonfirmasi (fitur misi menyusul).
-        </p>
-      </section>
-
-      <section aria-labelledby="reg-title" className="grid gap-3 rounded-[18px] border border-line bg-paper p-5 sm:p-6">
-        <h2 id="reg-title" className="font-display text-xl font-bold">Pendaftaran saya</h2>
-        {registrations && registrations.length > 0 ? (
-          <ul className="grid gap-2">
-            {registrations.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-4 py-3">
-                <span>
-                  <b className="block text-sm">{r.program_title}</b>
-                  <small className="text-muted">{r.lab_title} • {REG_LABEL[r.status]}</small>
-                </span>
-                <Link href={`/buka-jalan/${r.program_slug}/konfirmasi`} className="text-sm font-bold text-deep underline">
-                  Lihat status
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted">
-            Belum ada pendaftaran. <Link href="/buka-jalan/00#registrasi" className="font-bold text-deep underline">Lihat program</Link>
+    <div className="grid gap-5">
+      <section className="grid gap-5 lg:grid-cols-[1.1fr_.9fr] lg:items-center">
+        <div>
+          <Eyebrow>01 / Start here</Eyebrow>
+          <h1 className="mt-2 font-display text-[clamp(32px,5vw,52px)] font-extrabold leading-[1.05] tracking-[-0.035em]">
+            Satu langkah,
+            <br />
+            membuka jalan.
+          </h1>
+          <p className="mt-3 max-w-md text-muted">
+            Temukan kesempatan, pilih bantuan yang kamu butuhkan, dan catat langkah berikutnya.
           </p>
-        )}
+          <Link href={`${SELF}/misi`} className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-[11px] bg-orange px-5 font-extrabold text-ink hover:bg-[#ff874b]">
+            Lihat misi saya <Icon name="arrow" className="size-5" />
+          </Link>
+        </div>
+        <ProgressCard passport={passport} />
       </section>
 
-      {promptPassword || me.login_method === "password" ? (
-        <section aria-labelledby="sandi-title" className="grid gap-3 rounded-[18px] border border-line bg-paper p-5 sm:p-6">
-          <h2 id="sandi-title" className="font-display text-xl font-bold">Kata sandi</h2>
-          {promptPassword && askedForPassword ? (
-            <p role="status" className="text-sm text-muted">Email terverifikasi. Buat kata sandi untuk masuk berikutnya.</p>
-          ) : null}
-          <SetPasswordForm hasPassword={me.has_password} minLength={config.minLength} />
+      <section aria-labelledby="jalur-title" className="grid gap-3">
+        <div className="flex items-end justify-between">
+          <h2 id="jalur-title" className="font-display text-xl font-bold">Temukan jalurmu</h2>
+          <small className="text-muted">
+            {passport.selected_path ? `Jalur saat ini: ${PATH_LABEL[passport.selected_path]}` : "Belum memilih jalur"}
+          </small>
+        </div>
+        <ul className="grid gap-3 sm:grid-cols-3">
+          {QUICK.map((q) => (
+            <li key={q.path}>
+              <Link href={`${SELF}/misi#jalur`} className="flex h-full items-center gap-3 rounded-[18px] border border-line bg-paper p-4 hover:border-orange">
+                <span className={`grid size-11 place-items-center rounded-xl ${q.tone}`}>
+                  <Icon name={q.icon} className="size-5" />
+                </span>
+                <span>
+                  <b className="block">{PATH_LABEL[q.path]}</b>
+                  <small className="text-xs text-muted">{q.hint}</small>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        <section aria-labelledby="nextstep-title" className="grid content-start gap-2 rounded-[18px] border border-line bg-paper p-5">
+          <div className="flex items-center gap-3">
+            <span className="grid size-11 place-items-center rounded-xl bg-[#fbe4d4] text-deep"><Icon name="step" className="size-5" /></span>
+            <div>
+              <h2 id="nextstep-title" className="font-display text-lg font-bold">My Next Step</h2>
+              <small className="text-muted">Rencanakan satu tindakan.</small>
+            </div>
+          </div>
+          <p className="text-sm text-muted">
+            Formulir rencana tindakan 7 hari akan tersedia di sini. Menyimpan rencana memberi stempel Starter.
+          </p>
         </section>
-      ) : null}
 
-      <section aria-labelledby="tindak-lanjut-title" className="grid gap-3 rounded-[18px] border border-line bg-paper p-5 sm:p-6">
-        <h2 id="tindak-lanjut-title" className="font-display text-xl font-bold">Tindak lanjut</h2>
-        <FollowUpConsentToggle active={followUpActive} policyVersion={config.privacyNoticeVersion} />
-      </section>
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href="/privasi" className="text-sm font-bold text-deep underline">Prinsip privasi</Link>
-        <LogoutButton />
+        <section aria-labelledby="event-title" className="flex gap-4 rounded-[18px] border border-line bg-paper p-5">
+          <div className="grid h-16 w-14 shrink-0 place-items-center rounded-xl bg-ink text-center text-white">
+            <b className="text-xl leading-none">{passport.program.starts_at ? formatDate(passport.program.starts_at, { day: "numeric", month: undefined, year: undefined }) : "—"}</b>
+            <small className="text-[10px] font-bold tracking-wider">{passport.program.starts_at ? formatDate(passport.program.starts_at, { day: undefined, month: "short", year: undefined }).toUpperCase() : ""}</small>
+          </div>
+          <div className="grid content-start gap-1">
+            <Eyebrow>Kegiatanmu</Eyebrow>
+            <h2 id="event-title" className="font-display text-lg font-bold">{passport.program.title}</h2>
+            <p className="text-sm text-muted">
+              {passport.lab.title}
+              {passport.program.starts_at ? ` · ${formatTime(passport.program.starts_at)} WIB` : ""}
+            </p>
+            <Link href={`/buka-jalan/${passport.program.slug}/konfirmasi`} className="text-sm font-bold text-deep underline">
+              Status & akses Zoom →
+            </Link>
+          </div>
+        </section>
       </div>
     </div>
   );

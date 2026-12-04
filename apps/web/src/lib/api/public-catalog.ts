@@ -106,3 +106,31 @@ export async function getProgramPage(slug: string): Promise<Result<ProgramPage>>
     },
   };
 }
+
+export type OpportunityCategory = "career" | "skill" | "business";
+
+export type Opportunity = {
+  id: string;
+  category: OpportunityCategory;
+  title: string;
+  description: string | null;
+  output: string | null;
+  eligibility: string | null;
+  cost_info: string | null;
+  quota: number | null;
+  location: string | null;
+  deadline: string | null;
+  source_url: string;
+  last_verified_at: string | null;
+  partner: { name: string; official_url: string | null; verified: boolean } | null;
+};
+
+/** Katalog peluang publik (published & belum lewat tenggat, AC10). Error → dilempar (tidak di-cache). */
+export async function getOpportunities(slug: string, category: OpportunityCategory | null): Promise<Result<Opportunity[]>> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(`opportunities:${slug}`);
+
+  const qs = category ? `?category=${category}` : "";
+  return getJson<Opportunity[]>(`/programs/${encodeURIComponent(slug)}/opportunities${qs}`);
+}

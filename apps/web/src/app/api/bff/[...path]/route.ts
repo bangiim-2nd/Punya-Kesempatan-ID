@@ -9,4 +9,4 @@ async function handle(req: NextRequest, { params }: Ctx) {
   return proxyMe(req, path);
 }
 
-export { handle as GET, handle as POST };
+export { handle as GET, handle as POST, handle as PUT };
