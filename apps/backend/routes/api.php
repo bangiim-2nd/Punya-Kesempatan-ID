@@ -1,6 +1,8 @@
 <?php
 
+use App\Modules\ActionPlan\Http\Controllers\ActionPlanController;
 use App\Modules\Catalog\Http\Controllers\PublicCatalogController;
+use App\Modules\FollowUp\Http\Controllers\FollowUpController;
 use App\Modules\Identity\Http\Controllers\AuthController;
 use App\Modules\Identity\Http\Controllers\MeController;
 use App\Modules\Identity\Http\Middleware\VerifyBffRequest;
@@ -59,4 +61,11 @@ Route::middleware([VerifyBffRequest::class, 'auth:participant'])->prefix('me')->
     Route::get('passports/{id}', [PassportController::class, 'show']);
     Route::get('passports/{id}/missions', [PassportController::class, 'missions']);
     Route::put('passports/{id}/path', [PassportController::class, 'selectPath'])->middleware('idempotency');
+
+    // My Next Step & tindak lanjut (E06, AC08/AC11).
+    Route::get('passports/{id}/action-plans', [ActionPlanController::class, 'index']);
+    Route::post('passports/{id}/action-plans', [ActionPlanController::class, 'store'])->middleware('idempotency');
+    Route::post('action-plans/{id}/progress', [ActionPlanController::class, 'progress'])->middleware('idempotency');
+    Route::get('passports/{id}/follow-ups', [FollowUpController::class, 'index']);
+    Route::post('follow-ups/{id}/responses', [FollowUpController::class, 'respond'])->middleware('idempotency');
 });

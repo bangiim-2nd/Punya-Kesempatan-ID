@@ -6,6 +6,6 @@ Halo {{ $greetingName }},
 
 {{ $note }}
 
-Lihat status pendaftaran: {{ $actionUrl }}
+{{ $actionLabel }}: {{ $actionUrl }}
 
 Layanan Buka Jalan tidak mensyaratkan keanggotaan atau dukungan politik.

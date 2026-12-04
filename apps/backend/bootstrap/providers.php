@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\ActionPlan\ActionPlanServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Passport\PassportServiceProvider;
 use App\Modules\Registration\RegistrationServiceProvider;
@@ -10,4 +11,5 @@ return [
     IdentityServiceProvider::class,
     RegistrationServiceProvider::class,
     PassportServiceProvider::class,
+    ActionPlanServiceProvider::class,
 ];

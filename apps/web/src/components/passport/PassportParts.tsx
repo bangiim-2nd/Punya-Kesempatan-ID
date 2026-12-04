@@ -28,7 +28,7 @@ export const MISSION: Record<PassportMission["code"], { no: string; title: strin
     no: "03",
     title: "Start",
     icon: "step",
-    how: "Simpan satu rencana tindakan (My Next Step) yang bisa dijalankan dalam tujuh hari.",
+    how: "Simpan satu rencana tindakan (My Next Step) yang bisa dijalankan dalam tujuh hari. Tidak perlu menunggu Explore atau Connect.",
   },
 };
 

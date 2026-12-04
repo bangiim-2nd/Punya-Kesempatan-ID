@@ -7,6 +7,7 @@ use App\Modules\Identity\Services\TokenService;
 use App\Modules\Notification\Contracts\OutboxTemplate;
 use App\Modules\Notification\Support\NotificationNoLongerRelevant;
 use App\Modules\Notification\Templates\AuthLinkTemplate;
+use App\Modules\Notification\Templates\FollowUpReminderTemplate;
 use App\Modules\Notification\Templates\RegistrationStatusTemplate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -116,6 +117,7 @@ final class OutboxDispatcher
             'auth.password_reset' => AuthLinkTemplate::passwordReset($this->tokens),
             'registration.confirmed', 'registration.waitlisted', 'registration.promoted',
             'registration.cancelled' => new RegistrationStatusTemplate(substr($name, strlen('registration.'))),
+            'followup.reminder' => app(FollowUpReminderTemplate::class),
             default => throw new \InvalidArgumentException('Template outbox tidak dikenal.'),
         };
     }

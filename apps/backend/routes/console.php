@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\FollowUp\Actions\ScheduleFollowUps;
+use App\Modules\FollowUp\Actions\SendFollowUpReminders;
 use App\Modules\Notification\Services\OutboxDispatcher;
 use App\Modules\Registration\Actions\ExpirePendingRegistrations;
 use Illuminate\Support\Facades\Artisan;
@@ -32,6 +34,16 @@ Artisan::command('registrations:expire', function (ExpirePendingRegistrations $e
     $this->info('Registrasi pending kedaluwarsa: '.$expire().'.');
 })->purpose('Tandai registrasi pending yang tidak diverifikasi sebagai expired');
 
+Artisan::command('followups:schedule', function (ScheduleFollowUps $schedule) {
+    $this->info('Checkpoint tindak lanjut dibuat/diselaraskan: '.$schedule().'.');
+})->purpose('Jadwalkan checkpoint D+7/30/90 dari tanggal kegiatan (WIB)');
+
+Artisan::command('followups:remind', function (SendFollowUpReminders $remind) {
+    $this->info('Pengingat tindak lanjut diantrekan: '.$remind().'.');
+})->purpose('Antrekan pengingat checkpoint yang jatuh tempo (hanya consent follow_up aktif)');
+
+Schedule::command('followups:schedule')->hourly()->withoutOverlapping();
+Schedule::command('followups:remind')->hourlyAt(5)->withoutOverlapping();
 Schedule::command('registrations:expire')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('outbox:dispatch')->everyMinute()->withoutOverlapping();
 Schedule::command('identity:prune')->dailyAt('03:00')->timezone('Asia/Jakarta');

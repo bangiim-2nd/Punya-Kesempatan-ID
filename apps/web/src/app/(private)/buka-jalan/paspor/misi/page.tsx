@@ -72,7 +72,9 @@ function Missions({ passport }: { passport: PassportView }) {
         </MissionCard>
 
         <MissionCard mission={start}>
-          <p className="mt-2 text-xs text-muted">Formulir My Next Step akan tersedia di halaman ini.</p>
+          <Link href="/buka-jalan/paspor/tindak-lanjut" className="mt-2 inline-block text-sm font-bold text-deep underline">
+            {start.awarded ? "Lihat atau revisi rencana →" : "Isi My Next Step →"}
+          </Link>
         </MissionCard>
       </ol>
 

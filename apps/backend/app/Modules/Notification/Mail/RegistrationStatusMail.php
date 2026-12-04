@@ -15,6 +15,7 @@ class RegistrationStatusMail extends Mailable
         public string $intro,
         public string $note,
         public string $actionUrl,
+        public string $actionLabel = 'Lihat status pendaftaran',
     ) {}
 
     public function envelope(): Envelope

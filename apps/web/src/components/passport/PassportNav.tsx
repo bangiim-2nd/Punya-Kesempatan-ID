@@ -8,6 +8,7 @@ const ITEMS: { href: string; label: string; short: string; icon: IconName }[] = 
   { href: "/buka-jalan/paspor", label: "Beranda", short: "Beranda", icon: "home" },
   { href: "/buka-jalan/paspor/misi", label: "Misi", short: "Misi", icon: "compass" },
   { href: "/buka-jalan/paspor/peluang", label: "Peluang", short: "Peluang", icon: "grid" },
+  { href: "/buka-jalan/paspor/tindak-lanjut", label: "Rencana", short: "Rencana", icon: "step" },
   { href: "/buka-jalan/paspor/saya", label: "Paspor Saya", short: "Paspor", icon: "book" },
 ];
 
@@ -39,7 +40,7 @@ export function PassportNav() {
         aria-label="Navigasi paspor (mobile)"
         className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper/95 backdrop-blur-md lg:hidden"
       >
-        <ul className="mx-auto grid max-w-md grid-cols-4">
+        <ul className="mx-auto grid max-w-md grid-cols-5">
           {ITEMS.map((item) => (
             <li key={item.href}>
               <Link

@@ -102,8 +102,13 @@ function Home({ passport }: { passport: PassportView }) {
             </div>
           </div>
           <p className="text-sm text-muted">
-            Formulir rencana tindakan 7 hari akan tersedia di sini. Menyimpan rencana memberi stempel Starter.
+            {passport.missions[2]?.awarded
+              ? "Rencanamu tersimpan. Perbarui kemajuannya kapan saja."
+              : "Belum ada rencana. Mulai dari langkah kecil yang bisa diselesaikan."}
           </p>
+          <Link href={`${SELF}/tindak-lanjut`} className="text-sm font-bold text-deep underline">
+            {passport.missions[2]?.awarded ? "Lihat rencana →" : "Buat rencana →"}
+          </Link>
         </section>
 
         <section aria-labelledby="event-title" className="flex gap-4 rounded-[18px] border border-line bg-paper p-5">

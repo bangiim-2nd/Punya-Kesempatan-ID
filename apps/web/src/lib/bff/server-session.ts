@@ -139,3 +139,52 @@ export async function getMyPassport(): Promise<{ state: "anon" } | { state: "non
 
   return { state: "ok", passport: ((await res.json()) as { data: PassportView }).data };
 }
+
+export type PlanProgressStatus = "not_started" | "in_progress" | "blocked" | "self_reported_done" | "verified" | "needs_revision";
+
+export type ActionPlanView = {
+  id: string;
+  version: number;
+  status: "active" | "superseded";
+  goal: string;
+  barrier: string | null;
+  action: string;
+  due_date: string | null;
+  support_needed: string | null;
+  progress_status: PlanProgressStatus;
+  created_at: string | null;
+  updates: {
+    id: string;
+    reported_status: "in_progress" | "blocked" | "self_reported_done";
+    note: string | null;
+    submitted_at: string;
+    review: { decision: "verified" | "needs_revision" | "revoked"; reason: string | null } | null;
+  }[];
+};
+
+export type FollowUpView = {
+  id: string;
+  checkpoint_days: 7 | 30 | 90;
+  due_at: string;
+  status: "scheduled" | "responded" | "skipped" | "opted_out";
+  is_due: boolean;
+};
+
+async function getOwned<T>(path: string): Promise<T | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const res = await backendFetch(path, { sessionToken: token });
+  if (res.status === 401 || res.status === 404) return null;
+  if (!res.ok) throw new Error(`${path}: ${res.status}`);
+  return ((await res.json()) as { data: T }).data;
+}
+
+/** Semua versi rencana (terbaru dulu). */
+export function getActionPlans(passportId: string): Promise<ActionPlanView[] | null> {
+  return getOwned<ActionPlanView[]>(`me/passports/${passportId}/action-plans`);
+}
+
+/** Checkpoint D+7/30/90. */
+export function getFollowUps(passportId: string): Promise<FollowUpView[] | null> {
+  return getOwned<FollowUpView[]>(`me/passports/${passportId}/follow-ups`);
+}
