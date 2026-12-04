@@ -8,6 +8,16 @@ import type { Lab } from "@/lib/api/public-catalog";
 import { bffPost } from "@/lib/bff/client";
 
 type Errors = { message: string | null; fields: Record<string, string[]> };
+
+/** Field yang punya input di form — urutan untuk fokus. */
+const FIELD_ORDER = ["name", "email", "lab_code", "service_consent", "age_confirmed", "follow_up_opt_in"];
+
+/** Error untuk field tanpa input (mis. privacy_notice_version usang) harus tetap terlihat. */
+function orphanErrors(fields: Record<string, string[]>): string[] {
+  return Object.entries(fields)
+    .filter(([k]) => !FIELD_ORDER.includes(k))
+    .map(([, v]) => v[0]);
+}
 const noErrors: Errors = { message: null, fields: {} };
 
 /**
@@ -59,6 +69,11 @@ export function RegistrationForm({
       // Isian diubah setelah gagal validasi → kunci baru untuk payload baru.
       if (res.status === 422) idemKey.current = null;
       setErrors({ message: res.message, fields: res.fields });
+      // Fokus ke field pertama yang invalid (a11y); bila tak ada input-nya, ke ringkasan error.
+      requestAnimationFrame(() => {
+        const first = FIELD_ORDER.find((f) => res.fields[f]);
+        (first ? document.getElementById(first) : document.getElementById("registrasi-error"))?.focus();
+      });
       return;
     }
     setSentTo(payload.email);
@@ -85,9 +100,16 @@ export function RegistrationForm({
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-[15px]" aria-busy={busy} aria-labelledby="form-registrasi-title">
       <h3 id="form-registrasi-title" className="font-display text-[23px] font-bold">Daftar Online Lab</h3>
-      {errors.message && !Object.keys(errors.fields).length ? <Alert tone="error">{errors.message}</Alert> : null}
-      {errors.message && Object.keys(errors.fields).length ? (
-        <Alert tone="error">Periksa kembali isian yang ditandai.</Alert>
+      {errors.message ? (
+        <div id="registrasi-error" tabIndex={-1} className="outline-none">
+          <Alert tone="error">
+            {orphanErrors(errors.fields).length > 0
+              ? orphanErrors(errors.fields).join(" ")
+              : Object.keys(errors.fields).length > 0
+                ? "Periksa kembali isian yang ditandai."
+                : errors.message}
+          </Alert>
+        </div>
       ) : null}
 
       <Field id="name" label="Nama" autoComplete="name" required maxLength={60} disabled={busy} error={err("name")} />
@@ -119,7 +141,8 @@ export function RegistrationForm({
           Saya berusia 18 tahun atau lebih.
         </Check>
         <Check id="follow_up_opt_in">
-          (Opsional) Saya bersedia dihubungi untuk tindak lanjut D+7, D+30, dan D+90. Bisa dihentikan kapan saja.
+          (Opsional) Saya bersedia dihubungi tim Buka Jalan lewat email untuk tindak lanjut D+7, D+30, dan D+90.
+          Data tidak dibagikan ke pihak lain dan persetujuan ini bisa dicabut kapan saja.
         </Check>
       </fieldset>
 

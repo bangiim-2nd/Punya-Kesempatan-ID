@@ -13,7 +13,9 @@ use Illuminate\Http\Request;
  * `X-Client-IP`; header ini HANYA dipercaya pada request yang lolos VerifyBffRequest
  * (secret server). Request lain tetap memakai IP koneksi.
  *
- * IP hanya dipakai sebagai kunci limiter (di-hash oleh cache), tidak disimpan di DB.
+ * IP dipakai sebagai kunci limiter (di-hash oleh cache). Untuk aktor tamu, middleware
+ * Idempotency menyimpan HMAC(IP, APP_KEY) di `idempotency_keys.actor_ref` selama 24 jam —
+ * pseudonim, bukan anonim: pemegang APP_KEY dapat mencocokkannya (ruang IPv4 kecil).
  */
 final class ClientIp
 {

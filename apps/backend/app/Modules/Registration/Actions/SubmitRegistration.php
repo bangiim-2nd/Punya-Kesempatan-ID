@@ -77,11 +77,16 @@ final class SubmitRegistration
             }
 
             if ($existing === null) {
-                return Registration::query()->create($intent + [
-                    'user_id' => $user->id,
-                    'program_id' => $program->id,
-                    'status' => Registration::PENDING,
-                ]);
+                try {
+                    return DB::transaction(fn () => Registration::query()->create($intent + [
+                        'user_id' => $user->id,
+                        'program_id' => $program->id,
+                        'status' => Registration::PENDING,
+                    ]));
+                } catch (UniqueConstraintViolationException) {
+                    // Kiriman kembar bersamaan: yang lain sudah membuat baris → tidak ada perubahan.
+                    return null;
+                }
             }
 
             if ($existing->status === Registration::PENDING) {

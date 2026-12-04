@@ -48,9 +48,16 @@ Artisan::command('demo:registration {slug} {action : open|close} {--capacity= : 
         return 1;
     }
 
-    $program = DB::table('programs')->where('slug', $slug)->first();
+    if (! in_array($action, ['open', 'close'], true)) {
+        $this->error('Aksi harus "open" atau "close".');
+
+        return 1;
+    }
+
+    // Hanya program berlabel demo — program resmi dibuka lewat Admin yang diaudit (E07).
+    $program = DB::table('programs')->where('slug', $slug)->where('is_demo', true)->first();
     if ($program === null) {
-        $this->error("Program {$slug} tidak ditemukan.");
+        $this->error("Program demo {$slug} tidak ditemukan.");
 
         return 1;
     }

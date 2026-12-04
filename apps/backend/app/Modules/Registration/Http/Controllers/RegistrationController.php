@@ -23,7 +23,10 @@ class RegistrationController extends Controller
     public function submit(Request $request, string $slug, SubmitRegistration $submit): JsonResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'min:1', 'max:60', 'regex:/\S/'],
+            // Nama tidak boleh memuat URL/domain/email: mencegah formulir anonim dipakai
+            // untuk menyisipkan teks mirip phishing (review privacy E04 P1).
+            'name' => ['required', 'string', 'min:1', 'max:60', 'regex:/\S/',
+                'not_regex:/(:\/\/|www\.|@|[a-z0-9-]+\.(com|net|org|id|co|io|xyz|info|biz|me|link|site|online|top|ly)\b)/i'],
             'email' => ['required', 'string', 'email:rfc', 'max:120'],
             'lab_code' => ['required', 'string', Rule::in(['career', 'skill', 'creator'])],
             'privacy_notice_version' => ['required', 'string', Rule::in([config('bukajalan.privacy_notice_version')])],
@@ -34,6 +37,7 @@ class RegistrationController extends Controller
         ], [
             'service_consent.accepted' => 'Persetujuan layanan wajib dicentang.',
             'age_confirmed.accepted' => 'Saat ini layanan hanya untuk peserta berusia 18 tahun ke atas.',
+            'name.not_regex' => 'Nama tidak boleh berisi alamat web atau email.',
             'privacy_notice_version.in' => 'Pemberitahuan privasi telah diperbarui. Muat ulang halaman.',
         ]);
 
@@ -74,7 +78,10 @@ class RegistrationController extends Controller
         }
 
         $program = $reg->program()->firstOrFail();
-        $released = $program->joining_info_released_at !== null && filled($program->joining_info);
+        // Waktu rilis di masa depan = belum dirilis (review privacy E04 MINOR 1).
+        $released = $program->joining_info_released_at !== null
+            && $program->joining_info_released_at->lessThanOrEqualTo(now())
+            && filled($program->joining_info);
 
         return response()->json(['data' => [
             'available' => $released,

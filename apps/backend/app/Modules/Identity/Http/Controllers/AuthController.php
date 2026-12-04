@@ -73,7 +73,7 @@ class AuthController extends Controller
             }
 
             // Listener E04 wajib idempoten: event juga muncul pada setiap login email-link.
-            DB::afterCommit(fn () => event(new EmailVerified($token->user->id, $token->purpose)));
+            DB::afterCommit(fn () => event(new EmailVerified($token->user->id, $token->purpose, $token->subject_id)));
 
             return $token;
         });
@@ -88,18 +88,18 @@ class AuthController extends Controller
             'status' => 'verified',
             'purpose' => $token->purpose,
             'needs_password' => $method->name() === 'password' && $user->password === null,
-            'next_path' => $this->nextPathAfterVerify($user, $token->purpose),
+            'next_path' => $this->nextPathAfterVerify($user, $token->purpose, $token->subject_id),
         ]);
     }
 
     /** Verifikasi pendaftaran → halaman status program terkait; selain itu paspor. */
-    private function nextPathAfterVerify(User $user, string $purpose): string
+    private function nextPathAfterVerify(User $user, string $purpose, ?string $subjectId): string
     {
-        if ($purpose === 'verify_email') {
+        if ($purpose === 'verify_email' && $subjectId !== null) {
             $slug = DB::table('registrations')
                 ->join('programs', 'programs.id', '=', 'registrations.program_id')
                 ->where('registrations.user_id', $user->id)
-                ->orderByDesc('registrations.updated_at')
+                ->where('registrations.id', $subjectId)
                 ->value('programs.slug');
 
             if (is_string($slug) && preg_match('/^[a-z0-9-]{1,60}$/', $slug)) {

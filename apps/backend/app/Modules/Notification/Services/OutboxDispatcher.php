@@ -5,6 +5,7 @@ namespace App\Modules\Notification\Services;
 use App\Models\User;
 use App\Modules\Identity\Services\TokenService;
 use App\Modules\Notification\Contracts\OutboxTemplate;
+use App\Modules\Notification\Support\NotificationNoLongerRelevant;
 use App\Modules\Notification\Templates\AuthLinkTemplate;
 use App\Modules\Notification\Templates\RegistrationStatusTemplate;
 use Illuminate\Support\Facades\DB;
@@ -61,6 +62,11 @@ final class OutboxDispatcher
                     'status' => 'sent', 'sent_at' => now(), 'last_error_code' => null,
                 ]);
                 $sent++;
+            } catch (NotificationNoLongerRelevant) {
+                DB::table('notification_outbox')->where('id', $id)->update([
+                    'status' => 'failed', 'last_error_code' => 'NO_LONGER_RELEVANT',
+                ]);
+                $failed++;
             } catch (Throwable $e) {
                 $this->markFailure($row, $e);
                 $failed++;
@@ -108,8 +114,8 @@ final class OutboxDispatcher
             'auth.login_link' => AuthLinkTemplate::loginLink($this->tokens),
             'auth.verify_email' => AuthLinkTemplate::verifyEmail($this->tokens),
             'auth.password_reset' => AuthLinkTemplate::passwordReset($this->tokens),
-            'registration.confirmed', 'registration.waitlisted', 'registration.promoted', 'registration.cancelled',
-            'registration.expired' => new RegistrationStatusTemplate(substr($name, strlen('registration.'))),
+            'registration.confirmed', 'registration.waitlisted', 'registration.promoted',
+            'registration.cancelled' => new RegistrationStatusTemplate(substr($name, strlen('registration.'))),
             default => throw new \InvalidArgumentException('Template outbox tidak dikenal.'),
         };
     }

@@ -3,21 +3,23 @@
 namespace App\Modules\Registration\Actions;
 
 use App\Modules\Catalog\Models\Lab;
+use App\Modules\Catalog\Models\Program;
 use App\Modules\Identity\Services\ConsentService;
 use App\Modules\Notification\Services\OutboxWriter;
 use App\Modules\Passport\Models\Passport;
 use App\Modules\Registration\Models\Registration;
+use App\Modules\Registration\Support\LabLock;
 use App\Modules\Registration\Support\RegistrationStateMachine;
-use Illuminate\Support\Facades\DB;
 
 /**
- * Konfirmasi registrasi setelah email terverifikasi — kuota ATOMIK (AC03, AC04).
+ * Konfirmasi registrasi setelah email (registrasi ITU) terverifikasi — kuota ATOMIK (AC03, AC04).
  *
  * - Pending verification tidak memesan kuota; kapasitas dihitung di sini.
- * - Baris lab dikunci FOR UPDATE → konfirmasi pada lab yang sama berjalan serial,
- *   sehingga dua request untuk slot terakhir tidak keduanya confirmed.
+ * - Lock lab → registrasi (LabLock): konfirmasi/pembatalan pada lab yang sama serial
+ *   dan tanpa siklus lock (review QA E04 PENTING-1).
+ * - Program tidak published lagi / lab ditutup → expired, tanpa email (PENTING-3).
  * - Idempoten: registrasi yang bukan pending dikembalikan apa adanya.
- * - Niat consent dari formulir baru dicatat sekarang (email terbukti milik pengguna).
+ * - Niat consent dari formulir baru dicatat sekarang (pemilik email mengklik tautannya).
  */
 final class ConfirmRegistration
 {
@@ -28,17 +30,18 @@ final class ConfirmRegistration
 
     public function __invoke(string $registrationId): Registration
     {
-        return DB::transaction(function () use ($registrationId) {
-            $reg = Registration::query()->whereKey($registrationId)->lockForUpdate()->firstOrFail();
-
+        return LabLock::forRegistration($registrationId, function (Lab $lab, Registration $reg) {
             if ($reg->status !== Registration::PENDING) {
                 return $reg;
             }
 
-            $lab = Lab::query()->whereKey($reg->lab_id)
-                ->where('program_id', $reg->program_id)
-                ->lockForUpdate()
-                ->firstOrFail();
+            $programPublished = Program::query()->whereKey($reg->program_id)->where('status', 'published')->exists();
+            if (! $programPublished || $lab->status === 'closed') {
+                RegistrationStateMachine::assertCan($reg->status, Registration::EXPIRED);
+                $reg->forceFill(['status' => Registration::EXPIRED])->save();
+
+                return $reg;
+            }
 
             $this->grantConsentIntent($reg);
 

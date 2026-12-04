@@ -9,5 +9,9 @@ namespace App\Modules\Identity\Events;
  */
 final readonly class EmailVerified
 {
-    public function __construct(public string $userId, public string $purpose) {}
+    /**
+     * @param  ?string  $subjectId  untuk purpose verify_email: registrasi yang tautannya diklik.
+     *                              Konfirmasi registrasi HANYA boleh memakai ini (review E04 B1).
+     */
+    public function __construct(public string $userId, public string $purpose, public ?string $subjectId = null) {}
 }

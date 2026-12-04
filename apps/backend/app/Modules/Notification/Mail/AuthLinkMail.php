@@ -15,13 +15,16 @@ class AuthLinkMail extends Mailable
 {
     use Queueable;
 
+    /** @param  list<string>  $details  rincian yang disetujui dengan mengklik tautan */
     public function __construct(
         public string $subjectLine,
-        public string $greetingName,
+        public ?string $greetingName,
         public string $intro,
+        public array $details,
         public string $actionLabel,
         public string $actionUrl,
         public int $ttlMinutes,
+        public string $ignoreNote,
     ) {}
 
     public function envelope(): Envelope

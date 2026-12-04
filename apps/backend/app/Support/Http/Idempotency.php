@@ -43,8 +43,12 @@ class Idempotency
         }
 
         $actor = $this->actorRef($request);
-        $route = $request->method().' '.($request->route()?->uri() ?? $request->path());
-        $payloadHash = hash('sha256', (string) json_encode($this->canonical($request->all())));
+        // Path KONKRET (bukan template route): kunci sama untuk registrasi/program berbeda
+        // tidak boleh memutar ulang respons lain (review QA E04 PENTING-2).
+        $route = substr($request->method().' '.$request->path(), 0, 160);
+        // HMAC (bukan sha256 polos): payload memuat nama/email; tanpa APP_KEY hash tidak
+        // dapat ditebak-cocokkan untuk target tertentu (review privacy E04 MINOR 2).
+        $payloadHash = hash_hmac('sha256', (string) json_encode($this->canonical($request->all())), (string) config('app.key'));
 
         $stored = DB::table('idempotency_keys')
             ->where(['idem_key' => $key, 'actor_ref' => $actor, 'route' => $route])

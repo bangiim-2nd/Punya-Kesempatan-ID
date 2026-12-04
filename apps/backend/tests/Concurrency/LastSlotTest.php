@@ -14,6 +14,7 @@ use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\Program;
 use App\Modules\Registration\Models\Registration;
 use Database\Seeders\BukaJalanSeeder;
+use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
 
 beforeEach(function () {
@@ -40,7 +41,7 @@ function confirmConcurrently(array $registrationIds): array
     ];
 
     $processes = array_map(function (string $id) use ($startAt, $env) {
-        $p = new Process([PHP_BINARY, base_path('tests/Support/confirm-registration.php'), $id, (string) $startAt], base_path(), $env, null, 60);
+        $p = new Process([PHP_BINARY, base_path('tests/Support/run-registration-action.php'), 'confirm', $id, (string) $startAt], base_path(), $env, null, 60);
         $p->start();
 
         return $p;
@@ -84,4 +85,92 @@ it('tidak melampaui kapasitas saat banyak konfirmasi serentak', function () {
 
     expect(array_count_values($results))->toEqual(['confirmed' => 3, 'waitlisted' => 3])
         ->and(Registration::query()->where('lab_id', $lab->id)->where('status', 'confirmed')->count())->toBe(3);
+});
+
+/*
+| Review QA E04 PENTING-1: urutan lock tunggal lab → registrasi. Sebelumnya skenario
+| di bawah menghasilkan Deadlock 1213 (500) — dan cancel waitlisted bisa berujung
+| "dipromosikan" padahal minta batal.
+*/
+
+/** @param  list<array{0: string, 1: string, 2: float, 3: int}>  $jobs  [action, id, offset, pause_ms] */
+function runActions(array $jobs): array
+{
+    $base = microtime(true) + 1.5;
+    $env = [
+        'APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql',
+        'DB_DATABASE' => config('database.connections.mysql.database'),
+        'BFF_SERVICE_SECRET' => config('bukajalan.bff_service_secret'),
+        'BJ_PORTAL_URL' => config('bukajalan.portal_url'),
+        'CACHE_STORE' => 'array', 'QUEUE_CONNECTION' => 'sync', 'MAIL_MAILER' => 'array',
+    ];
+
+    $procs = array_map(function (array $job) use ($base, $env) {
+        [$action, $id, $offset, $pause] = $job;
+        $p = new Process([PHP_BINARY, base_path('tests/Support/run-registration-action.php'), $action, $id, (string) ($base + $offset), (string) $pause], base_path(), $env, null, 60);
+        $p->start();
+
+        return $p;
+    }, $jobs);
+
+    return array_map(function (Process $p) {
+        $p->wait();
+        expect($p->getExitCode())->toBe(0, $p->getErrorOutput());
+
+        return trim($p->getOutput());
+    }, $procs);
+}
+
+function seatedRegistration(Program $program, Lab $lab, string $status): string
+{
+    $reg = Registration::query()->create([
+        'user_id' => User::factory()->create()->id, 'program_id' => $program->id, 'lab_id' => $lab->id, 'status' => $status,
+    ]);
+    if ($status === Registration::WAITLISTED) {
+        $reg->forceFill(['waitlisted_at' => now()])->save();
+    }
+    if ($status === Registration::CONFIRMED) {
+        DB::table('passports')->insert(['id' => (string) Str::ulid(), 'registration_id' => $reg->id, 'status' => 'active']);
+    }
+
+    return $reg->id;
+}
+
+it('membatalkan confirmed dan waitlisted bersamaan tanpa deadlock', function () {
+    $this->program->forceFill(['starts_at' => now()->addDays(5)])->save();
+    $lab = Lab::query()->create(['program_id' => $this->program->id, 'code' => 'career', 'title' => 'C', 'capacity' => 1, 'status' => 'open']);
+    $a = seatedRegistration($this->program, $lab, Registration::CONFIRMED);
+    $b = seatedRegistration($this->program, $lab, Registration::WAITLISTED);
+
+    $out = runActions([['cancel', $b, 0.0, 1000], ['cancel', $a, 0.3, 0]]);
+
+    expect($out)->toBe(['cancelled', 'cancelled'])
+        ->and(Registration::query()->where('lab_id', $lab->id)->where('status', 'confirmed')->count())->toBe(0);
+});
+
+it('membatalkan dua confirmed bersamaan dan mempromosikan satu waitlist', function () {
+    $this->program->forceFill(['starts_at' => now()->addDays(5)])->save();
+    $lab = Lab::query()->create(['program_id' => $this->program->id, 'code' => 'skill', 'title' => 'S', 'capacity' => 2, 'status' => 'open']);
+    $a1 = seatedRegistration($this->program, $lab, Registration::CONFIRMED);
+    $a2 = seatedRegistration($this->program, $lab, Registration::CONFIRMED);
+    $w = seatedRegistration($this->program, $lab, Registration::WAITLISTED);
+
+    $out = runActions([['cancel', $a1, 0.0, 800], ['cancel', $a2, 0.2, 0]]);
+
+    expect($out)->toBe(['cancelled', 'cancelled'])
+        ->and(Registration::query()->find($w)->status)->toBe('confirmed')
+        ->and(Registration::query()->where('lab_id', $lab->id)->where('status', 'confirmed')->count())->toBe(1);
+});
+
+it('membatalkan confirmed sambil mengonfirmasi pending tanpa error', function () {
+    $this->program->forceFill(['starts_at' => now()->addDays(5)])->save();
+    $lab = Lab::query()->create(['program_id' => $this->program->id, 'code' => 'creator', 'title' => 'K', 'capacity' => 1, 'status' => 'open']);
+    $x = seatedRegistration($this->program, $lab, Registration::CONFIRMED);
+    $c = seatedRegistration($this->program, $lab, Registration::PENDING);
+
+    $out = runActions([['confirm', $c, 0.0, 800], ['cancel', $x, 0.2, 0]]);
+
+    expect($out[1])->toBe('cancelled')
+        ->and($out[0])->toBeIn(['confirmed', 'waitlisted'])
+        ->and(Registration::query()->where('lab_id', $lab->id)->where('status', 'confirmed')->count())->toBeLessThanOrEqual(1);
 });

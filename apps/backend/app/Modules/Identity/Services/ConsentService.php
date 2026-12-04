@@ -36,7 +36,14 @@ final class ConsentService
             ]));
         } catch (UniqueConstraintViolationException) {
             // Grant bersamaan: unique `uq_consent_active` menjamin satu baris aktif.
-            return $active();
+            // Locking read → versi ter-commit terbaru, bukan snapshot lama (QA E04 MINOR 7).
+            return Consent::query()
+                ->where('user_id', $user->id)
+                ->where('purpose', $purpose)
+                ->where('policy_version', $version)
+                ->whereNull('withdrawn_at')
+                ->lockForUpdate()
+                ->firstOrFail();
         }
     }
 

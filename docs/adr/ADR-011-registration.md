@@ -50,3 +50,47 @@
 - Kebijakan pembatalan, biaya, dan reaktivasi setelah cancel.
 - Perubahan lab setelah confirmed (blueprint: atomik dan tunduk kapasitas), belum dibuat.
 - Persetujuan pemilik produk untuk promosi waitlist otomatis (ADR-005 menyebut "perlu persetujuan").
+
+## Addendum 2026-12-07: hasil review bj-privacy-guard
+Diperbaiki:
+1. **B1: pendaftaran pihak ketiga.** Token `verify_email` kini diikat ke registrasi (`email_verification_tokens.subject_id`). Hanya klik tautan untuk registrasi *itu* yang mengonfirmasinya, dan consent/atestasi usia baru tercatat pada saat itu.
+   - Login email-link dan reset sandi **tidak** lagi mengonfirmasi registrasi apa pun, sehingga opt-out tidak bisa "hidup lagi" lewat login.
+   - Email verifikasi menyebut program, lab, pilihan tindak lanjut, dan pernyataan usia, dengan teks "jika bukan kamu, abaikan — pendaftaran tidak akan diproses".
+   - Kiriman ulang selagi pending menerbitkan tautan baru dan membatalkan tautan lama. Email untuk registrasi yang sudah tidak pending dibatalkan (`NO_LONGER_RELEVANT`).
+2. **P1:** akun yang belum terverifikasi disapa generik ("Halo,"), sehingga nama dari formulir anonim tidak dikirim ke alamat pihak ketiga. Nama berisi URL, domain, atau `@` ditolak.
+3. **MINOR:**
+   - Joining info hanya muncul bila `joining_info_released_at <= now()`.
+   - Hash payload idempotency memakai HMAC (`APP_KEY`).
+   - Docblock `ClientIp` kini jujur: HMAC(IP) disimpan 24 jam sebagai pseudonim.
+   - Teks opt-in menyebut kanal (email), pihak yang menghubungi (tim Buka Jalan), larangan berbagi, dan bahwa persetujuan dapat dicabut.
+   - `demo:registration` memvalidasi aksi dan hanya berlaku untuk program `is_demo`.
+
+Diterima / ditunda (wajib sebelum go-live):
+- **P2: retensi.** User yang tidak pernah terverifikasi, registrasi `expired`, dan `notification_outbox` belum punya job penghapusan. Tugas E08, dengan usulan default N = 30 hari untuk user tak terverifikasi tanpa registrasi aktif.
+- **P3: usia.** Atestasi ≥18 kini hanya bisa dicatat pemilik email. Kebijakan usia/wali final dan prosedur bila ada peserta <18 (hapus + kanal laporan) tetap wajib sebelum go-live.
+- **Timing enumerasi** (selisih milidetik antara email baru dan akun yang sudah confirmed) diterima sebagai risiko residual, karena throttle 5/menit/IP dan respons generik.
+- **Notice privasi final** (pengendali, tujuan, penerima, retensi, kontak) menggantikan `draft-0.1`.
+- **Reaktivasi setelah cancel** (ADR-005) harus diputuskan, karena kombinasi dengan pendaftaran palsu bisa mengunci korban.
+
+## Addendum 2026-12-07: hasil review bj-qa
+Diperbaiki:
+1. **PENTING-1: deadlock.** Ada satu urutan lock untuk semua perubahan kursi, yaitu **lab → registrasi** (`LabLock`), dengan `DB::transaction(attempts: 3)`. Listener konfirmasi tidak menggagalkan respons verifikasi; kegagalannya di-`report()`.
+   - Test konkurensi pembatalan (multi-proses, jeda paksa di dalam lock) ditambahkan.
+   - Kontrol negatif dengan kode lama menghasilkan `ERR:40001` (deadlock) pada 2 dari 3 skenario.
+2. **PENTING-2:** lingkup Idempotency-Key memakai **path konkret**, bukan template route.
+3. **PENTING-3:** konfirmasi memeriksa ulang status. Program yang tidak `published` lagi, atau lab `closed`, membuat registrasi `expired` tanpa email.
+4. **MINOR:**
+   - TTL pending dihitung dari kiriman terakhir (`updated_at`).
+   - Submit kembar ditangani.
+   - Barrier test diverifikasi (`BARRIER_MISSED` = gagal).
+   - Fallback consent memakai locking read.
+   - Template `registration.expired` dihapus.
+   - Form menampilkan error field tanpa input (versi notice) dan memindahkan fokus ke field invalid pertama; dialog batal memindahkan fokus.
+
+Ditunda:
+- **Kebijakan program yang sudah dimulai** untuk registrasi pending: saat ini tetap dikonfirmasi bila program masih `published`.
+- **E07:** semantik lab `full` (memblokir promosi walau ada kursi), kenaikan kapasitas / buka ulang lab memicu `PromoteWaitlist` + audit, dan perubahan lab setelah confirmed.
+- **E08:**
+  - test komponen web (Testing Library) atau Playwright untuk prefill `?lab=` dan kunci idempotency;
+  - load test 100 VU termasuk pembatalan serentak;
+  - runbook: throttle 5/menit/IP berisiko 429 untuk pendaftaran massal dari satu Wi-Fi acara.

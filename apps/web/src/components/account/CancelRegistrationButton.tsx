@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, secondaryButton } from "@/components/auth/ui";
 import { bffPost } from "@/lib/bff/client";
 
@@ -12,6 +12,12 @@ export function CancelRegistrationButton({ registrationId, wasConfirmed }: { reg
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const key = useRef<string | null>(null);
+  const noButton = useRef<HTMLButtonElement>(null);
+
+  // Tombol pemicu di-unmount saat dialog dibuka → pindahkan fokus agar tidak jatuh ke body.
+  useEffect(() => {
+    if (confirming) noButton.current?.focus();
+  }, [confirming]);
 
   async function cancel() {
     key.current ??= crypto.randomUUID();
@@ -42,7 +48,7 @@ export function CancelRegistrationButton({ registrationId, wasConfirmed }: { reg
           className="inline-flex min-h-11 items-center rounded-[11px] bg-[#b42318] px-4 text-sm font-bold text-white disabled:opacity-60">
           {busy ? "Membatalkan…" : "Ya, batalkan"}
         </button>
-        <button type="button" onClick={() => setConfirming(false)} disabled={busy} className={secondaryButton}>
+        <button ref={noButton} type="button" onClick={() => setConfirming(false)} disabled={busy} className={secondaryButton}>
           Tidak jadi
         </button>
       </div>

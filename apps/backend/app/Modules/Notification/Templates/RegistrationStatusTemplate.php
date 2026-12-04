@@ -37,11 +37,6 @@ final class RegistrationStatusTemplate implements OutboxTemplate
             'Pendaftaranmu di %s (%s) telah dibatalkan.',
             'Jika ini bukan tindakanmu, hubungi kanal bantuan resmi.',
         ],
-        'expired' => [
-            'Pendaftaran kedaluwarsa',
-            'Pendaftaranmu di %s (%s) kedaluwarsa karena email belum diverifikasi.',
-            'Kamu dapat mendaftar ulang selama pendaftaran masih dibuka.',
-        ],
     ];
 
     public function __construct(private string $status)

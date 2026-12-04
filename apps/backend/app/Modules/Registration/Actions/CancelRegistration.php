@@ -6,13 +6,14 @@ use App\Modules\Catalog\Models\Lab;
 use App\Modules\Notification\Services\OutboxWriter;
 use App\Modules\Passport\Models\Passport;
 use App\Modules\Registration\Models\Registration;
+use App\Modules\Registration\Support\LabLock;
 use App\Modules\Registration\Support\RegistrationStateMachine;
 use App\Support\Http\ApiException;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Pembatalan oleh peserta (owner). Melepaskan tempat dan — bila dikonfigurasi —
  * mempromosikan daftar tunggu tertua dalam transaksi yang sama (§8.1).
+ * Lock lab → registrasi (LabLock) agar tidak deadlock dengan Confirm/Promote.
  * Pembatalan ulang bersifat idempoten (status cancelled dikembalikan apa adanya).
  */
 final class CancelRegistration
@@ -24,9 +25,7 @@ final class CancelRegistration
 
     public function __invoke(string $registrationId): Registration
     {
-        return DB::transaction(function () use ($registrationId) {
-            $reg = Registration::query()->whereKey($registrationId)->lockForUpdate()->firstOrFail();
-
+        return LabLock::forRegistration($registrationId, function (Lab $lab, Registration $reg) {
             if ($reg->status === Registration::CANCELLED) {
                 return $reg;
             }
@@ -37,7 +36,6 @@ final class CancelRegistration
 
             $this->assertBeforeCutoff($reg);
 
-            $lab = Lab::query()->whereKey($reg->lab_id)->lockForUpdate()->firstOrFail();
             $wasConfirmed = $reg->status === Registration::CONFIRMED;
 
             $reg->forceFill(['status' => Registration::CANCELLED, 'cancelled_at' => now()])->save();

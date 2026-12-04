@@ -19,11 +19,11 @@ final class TokenService
      *
      * @return string token plaintext — hanya untuk dimasukkan ke email, jangan disimpan/di-log
      */
-    public function issue(User $user, string $purpose): string
+    public function issue(User $user, string $purpose, ?string $subjectId = null): string
     {
         $plain = Str::random(64);
 
-        DB::transaction(function () use ($user, $purpose, $plain) {
+        DB::transaction(function () use ($user, $purpose, $plain, $subjectId) {
             EmailVerificationToken::query()
                 ->where('user_id', $user->id)
                 ->where('purpose', $purpose)
@@ -33,6 +33,7 @@ final class TokenService
             EmailVerificationToken::query()->create([
                 'user_id' => $user->id,
                 'purpose' => $purpose,
+                'subject_id' => $subjectId, // mis. registrasi yang diverifikasi (review E04 B1)
                 'token_hash' => self::hash($plain),
                 'expires_at' => now()->addMinutes((int) config('bukajalan.email_verification.ttl_minutes', 30)),
             ]);

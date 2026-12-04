@@ -10,6 +10,7 @@ use App\Modules\Catalog\Models\Lab;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\Program;
 use App\Modules\Identity\Models\Consent;
+use App\Modules\Identity\Services\ConsentService;
 use App\Modules\Identity\Services\TokenService;
 use App\Modules\Notification\Mail\AuthLinkMail;
 use App\Modules\Notification\Mail\RegistrationStatusMail;
@@ -59,8 +60,10 @@ function submitReg(array $override = [], ?string $key = null, array $headers = [
 /** Simulasikan klik tautan verifikasi di email untuk user ini. */
 function verifyEmailOf(string $email): TestResponse
 {
+    // Token terikat registrasi pending terbaru — sama seperti tautan di email pendaftaran.
     $user = User::query()->where('normalized_email', User::normalizeEmail($email))->firstOrFail();
-    $token = app(TokenService::class)->issue($user, 'verify_email');
+    $regId = Registration::query()->where('user_id', $user->id)->latest('updated_at')->value('id');
+    $token = app(TokenService::class)->issue($user, 'verify_email', $regId);
 
     return test()->postJson('/api/v1/auth/verify-email', ['token' => $token], bffHeaders());
 }
@@ -389,4 +392,135 @@ it('membuka pendaftaran demo di local/testing', function () {
 
     expect($this->program->fresh()->registrationState())->toBe('open')
         ->and(Lab::query()->where('program_id', $this->program->id)->pluck('capacity')->unique()->all())->toBe([2]);
+});
+
+// ------------------------------------- review privacy E04 (B1, P1, MINOR) ----
+
+it('tidak mengonfirmasi registrasi kiriman pihak ketiga saat korban login biasa (B1)', function () {
+    $victim = User::factory()->create(['email' => 'korban@example.test']); // akun terverifikasi
+    submitReg(['email' => 'korban@example.test', 'follow_up_opt_in' => true]); // dikirim penyerang
+
+    $login = app(TokenService::class)->issue($victim, 'login'); // korban login untuk keperluan lain
+    $this->postJson('/api/v1/auth/verify-email', ['token' => $login], bffHeaders())->assertOk()
+        ->assertJsonPath('data.next_path', '/buka-jalan/paspor');
+
+    expect(Registration::query()->sole()->status)->toBe('pending_verification')
+        ->and(Consent::query()->where('user_id', $victim->id)->count())->toBe(0)
+        ->and(DB::table('passports')->count())->toBe(0);
+});
+
+it('tidak menghidupkan lagi opt-out follow_up lewat login (B1)', function () {
+    $victim = User::factory()->create(['email' => 'korban@example.test']);
+    $consents = app(ConsentService::class);
+    $consents->grant($victim, 'follow_up');
+    $consents->withdraw($victim, 'follow_up');
+
+    submitReg(['email' => 'korban@example.test', 'follow_up_opt_in' => true]);
+    $this->postJson('/api/v1/auth/verify-email', ['token' => app(TokenService::class)->issue($victim, 'login')], bffHeaders());
+
+    expect($consents->hasActive($victim, 'follow_up'))->toBeFalse();
+});
+
+it('membatalkan tautan lama saat kiriman pending diubah', function () {
+    submitReg(['lab_code' => 'career']);
+    $user = User::query()->where('normalized_email', 'peserta@example.test')->sole();
+    $first = app(TokenService::class)->issue($user, 'verify_email', Registration::query()->value('id'));
+
+    submitReg(['lab_code' => 'skill']);
+    $this->artisan('outbox:dispatch'); // email baru berisi rincian terbaru → token lama dibatalkan
+
+    $this->postJson('/api/v1/auth/verify-email', ['token' => $first], bffHeaders())->assertStatus(422);
+    expect(Registration::query()->sole()->status)->toBe('pending_verification');
+});
+
+it('menyebut rincian pendaftaran & sapaan generik di email verifikasi (B1, P1)', function () {
+    submitReg(['name' => 'Nama Sembarang', 'follow_up_opt_in' => true]);
+    $this->artisan('outbox:dispatch')->assertSuccessful();
+
+    $mail = Mail::sent(AuthLinkMail::class)->sole();
+    $html = $mail->render();
+
+    expect($mail->greetingName)->toBeNull()
+        ->and($html)->not->toContain('Nama Sembarang')
+        ->and($html)->toContain('Buka Jalan 00')->toContain('Career Lab')->toContain('bersedia dihubungi')
+        ->and($html)->toContain('pendaftaran tidak akan diproses');
+});
+
+it('menolak nama yang berisi URL, domain, atau email (P1)', function (string $name) {
+    submitReg(['name' => $name])->assertStatus(422)->assertJsonStructure(['error' => ['fields' => ['name']]]);
+})->with(['Klik https://x.y', 'www.hadiah.example', 'admin@x.example', 'Segera transfer bank-palsu.com']);
+
+it('mengizinkan nama wajar dengan titik dan tanda hubung', function () {
+    submitReg(['name' => 'A. Rahman Al-Farisi Jr.'])->assertStatus(202);
+});
+
+it('tidak mengirim tautan verifikasi untuk registrasi yang sudah tidak pending', function () {
+    submitReg();
+    verifyEmailOf('peserta@example.test'); // terkonfirmasi sebelum worker mengirim email antrean
+
+    $this->artisan('outbox:dispatch');
+
+    expect(Mail::sent(AuthLinkMail::class))->toHaveCount(0)
+        ->and(DB::table('notification_outbox')->where('template', 'auth.verify_email')->value('last_error_code'))->toBe('NO_LONGER_RELEVANT');
+});
+
+it('tidak membuka joining info sebelum waktu rilis (MINOR 1)', function () {
+    $this->program->forceFill(['joining_info' => 'https://zoom.example/j/1', 'joining_info_released_at' => now()->addDay()])->save();
+    [$token, $reg] = confirmedUserSession();
+
+    $this->getJson("/api/v1/me/registrations/{$reg->id}/joining-info", bffHeaders($token))
+        ->assertOk()->assertJsonPath('data.available', false)->assertJsonPath('data.joining_info', null);
+});
+
+it('menolak demo:registration untuk program non-demo atau aksi tak dikenal', function () {
+    $this->program->forceFill(['is_demo' => false])->save();
+    $this->artisan('demo:registration', ['slug' => '00', 'action' => 'open'])->assertFailed();
+
+    $this->program->forceFill(['is_demo' => true])->save();
+    $this->artisan('demo:registration', ['slug' => '00', 'action' => 'hapus'])->assertFailed();
+});
+
+// ------------------------------------------------ review QA E04 ----
+
+it('lingkup Idempotency-Key mencakup path konkret (PENTING-2)', function () {
+    $user = User::factory()->create();
+    $p2 = Program::query()->create(['product_id' => $this->program->product_id, 'slug' => '01', 'title' => 'BJ 01', 'status' => 'published', 'starts_at' => now()->addDays(10)]);
+    $lab2 = Lab::query()->create(['program_id' => $p2->id, 'code' => 'career', 'title' => 'C', 'capacity' => 5, 'status' => 'open']);
+    $r1 = Registration::query()->create(['user_id' => $user->id, 'program_id' => $this->program->id, 'lab_id' => $this->skill->id, 'status' => 'confirmed']);
+    $r2 = Registration::query()->create(['user_id' => $user->id, 'program_id' => $p2->id, 'lab_id' => $lab2->id, 'status' => 'confirmed']);
+    $h = bffHeaders(sessionFor($user)) + ['Idempotency-Key' => 'same-key-12345'];
+
+    $this->postJson("/api/v1/me/registrations/{$r1->id}/cancel", [], $h)->assertOk();
+    app('auth')->forgetGuards();
+    $this->postJson("/api/v1/me/registrations/{$r2->id}/cancel", [], $h)->assertOk()->assertHeaderMissing('Idempotent-Replayed');
+
+    expect($r2->fresh()->status)->toBe('cancelled');
+});
+
+it('tidak mengonfirmasi bila program ditutup/diarsipkan sebelum verifikasi (PENTING-3)', function (string $status) {
+    submitReg();
+    $this->program->forceFill(['status' => $status])->save();
+    verifyEmailOf('peserta@example.test');
+
+    expect(Registration::query()->sole()->status)->toBe('expired')
+        ->and(DB::table('passports')->count())->toBe(0)
+        ->and(DB::table('notification_outbox')->where('template', 'like', 'registration.%')->count())->toBe(0);
+})->with(['closed', 'archived']);
+
+it('meng-expire pending bila lab ditutup sebelum verifikasi (PENTING-3)', function () {
+    submitReg();
+    $this->career->forceFill(['status' => 'closed'])->save();
+    verifyEmailOf('peserta@example.test');
+
+    expect(Registration::query()->sole()->status)->toBe('expired');
+});
+
+it('kiriman ulang saat pending memperpanjang batas kedaluwarsa (MINOR 4)', function () {
+    submitReg();
+    $this->travel(71)->hours();
+    submitReg(['lab_code' => 'skill']);
+    $this->travel(2)->hours();
+    $this->artisan('registrations:expire');
+
+    expect(Registration::query()->sole()->status)->toBe('pending_verification');
 });

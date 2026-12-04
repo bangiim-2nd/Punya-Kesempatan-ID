@@ -12,3 +12,7 @@
 - [ ] Definisi milestone VOP
 - [ ] Approval publish
 - [ ] Tim & anggaran development
+- [ ] Retensi & penghapusan: user tak terverifikasi, registrasi expired, outbox, idempotency (ADR-011 P2, E08)
+- [ ] Notice privasi final menggantikan draft-0.1 (ADR-011)
+- [ ] Kebijakan reaktivasi setelah pembatalan (ADR-005/011)
+- [ ] Persetujuan promosi waitlist otomatis (ADR-005/011)

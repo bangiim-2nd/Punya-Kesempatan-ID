@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property string $user_id
  * @property string $purpose
+ * @property ?string $subject_id
  */
 class EmailVerificationToken extends Model
 {
@@ -20,7 +21,7 @@ class EmailVerificationToken extends Model
 
     public const UPDATED_AT = null;
 
-    protected $fillable = ['user_id', 'purpose', 'token_hash', 'expires_at'];
+    protected $fillable = ['user_id', 'purpose', 'subject_id', 'token_hash', 'expires_at'];
 
     protected $hidden = ['token_hash'];
 

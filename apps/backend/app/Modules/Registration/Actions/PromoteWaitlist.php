@@ -19,10 +19,10 @@ final class PromoteWaitlist
     public function __invoke(string $labId): int
     {
         return DB::transaction(function () use ($labId) {
-            $lab = Lab::query()->whereKey($labId)->lockForUpdate()->firstOrFail();
+            $lab = Lab::query()->whereKey($labId)->lockForUpdate()->firstOrFail(); // lab dulu (urutan LabLock)
 
             return $this->withinLock($lab);
-        });
+        }, attempts: 3);
     }
 
     /** Untuk pemanggil yang sudah memegang lock lab dalam transaksinya sendiri. */
