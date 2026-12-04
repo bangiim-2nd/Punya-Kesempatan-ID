@@ -30,6 +30,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    // ADR-001: landing di `/`; `/buka-jalan` permanen ke `/` (Next memakai 308 = setara 301).
+    return [{ source: "/buka-jalan", destination: "/", permanent: true }];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
