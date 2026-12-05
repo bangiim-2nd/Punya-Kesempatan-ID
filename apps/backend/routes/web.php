@@ -10,13 +10,14 @@ use App\Modules\Admin\Http\Controllers\ProgramAdminController;
 use App\Modules\Admin\Http\Controllers\RegistrationAdminController;
 use App\Modules\Admin\Http\Controllers\ReportAdminController;
 use App\Modules\Admin\Http\Controllers\ReviewAdminController;
+use App\Modules\Admin\Http\Middleware\AdminSecurityHeaders;
 use Illuminate\Support\Facades\Route;
 
 /*
 | Admin Center (Blueprint §14) — Inertia + React, session Laravel terpisah + MFA wajib.
 | Backend tidak melayani halaman publik (portal ada di Next.js).
 */
-Route::prefix('admin')->name('admin.')->group(function () {
+Route::prefix('admin')->name('admin.')->middleware(AdminSecurityHeaders::class)->group(function () {
     Route::middleware('guest:staff')->group(function () {
         Route::get('masuk', [AdminAuthController::class, 'showLogin'])->name('login');
         Route::post('masuk', [AdminAuthController::class, 'login'])->middleware('throttle:20,1');

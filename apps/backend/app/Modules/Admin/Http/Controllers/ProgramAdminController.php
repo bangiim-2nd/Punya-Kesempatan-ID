@@ -68,7 +68,7 @@ class ProgramAdminController extends Controller
             'registration_opens_at' => ['nullable', 'date'],
             'registration_closes_at' => ['nullable', 'date', 'after:registration_opens_at'],
             'joining_info' => ['nullable', 'string', 'max:500', 'regex:/^https:\/\/[^\s"\'<>]+$/'],
-            'release_joining_info' => ['boolean'],
+            'release_joining_info' => ['sometimes', 'boolean'],
         ], ['joining_info.regex' => 'Link Zoom harus berupa URL https yang valid.']);
 
         $program->forceFill([
@@ -79,8 +79,11 @@ class ProgramAdminController extends Controller
         if (array_key_exists('joining_info', $data) && $data['joining_info'] !== null) {
             $program->joining_info = $data['joining_info'];
         }
-        $program->joining_info_released_at = ($data['release_joining_info'] ?? false) && filled($program->joining_info)
-            ? ($program->joining_info_released_at ?? now()) : null;
+        // Rilis hanya berubah bila diminta eksplisit (field dikirim), bukan diam-diam saat field absen.
+        if (array_key_exists('release_joining_info', $data)) {
+            $program->joining_info_released_at = $data['release_joining_info'] && filled($program->joining_info)
+                ? ($program->joining_info_released_at ?? now()) : null;
+        }
         $dirty = array_keys($program->getDirty());
         $program->save();
 
@@ -110,7 +113,9 @@ class ProgramAdminController extends Controller
             $locked->forceFill(['capacity' => $data['capacity'], 'status' => $data['status']])->save();
         });
 
-        $promoted = $data['status'] === 'open' ? $promote($lab->id) : 0;
+        // Promosi hanya untuk program yang tayang (konsisten dengan ConfirmRegistration).
+        $program = Program::query()->find($lab->program_id);
+        $promoted = $data['status'] === 'open' && $program?->status === 'published' ? $promote($lab->id) : 0;
 
         $audit->record($request->user('staff')->id, 'lab.updated', 'lab', $lab->id, [
             'capacity' => $data['capacity'], 'status' => $data['status'], 'count' => $promoted,

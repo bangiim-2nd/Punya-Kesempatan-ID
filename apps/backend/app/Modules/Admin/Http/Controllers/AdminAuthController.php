@@ -2,7 +2,9 @@
 
 namespace App\Modules\Admin\Http\Controllers;
 
+use App\Models\User;
 use App\Modules\Admin\Services\StaffAuth;
+use App\Modules\Identity\Services\SessionManager;
 use App\Modules\Identity\Services\TokenService;
 use App\Modules\Identity\Support\Totp;
 use App\Support\Audit\AuditLogger;
@@ -23,7 +25,7 @@ use Inertia\Response;
  */
 class AdminAuthController extends Controller
 {
-    public function __construct(private StaffAuth $auth, private AuditLogger $audit) {}
+    public function __construct(private StaffAuth $auth, private AuditLogger $audit, private SessionManager $participantSessions) {}
 
     public function showLogin(): Response
     {
@@ -42,6 +44,7 @@ class AdminAuthController extends Controller
         $user = $this->auth->attempt($data['email'], $data['password']);
         if ($user === null) {
             RateLimiter::hit($key, 600);
+            $this->audit->record(null, 'staff.login_failed', 'user', null); // tanpa email (§16)
             throw ValidationException::withMessages(['email' => 'Email atau kata sandi tidak sesuai.']);
         }
         RateLimiter::clear($key);
@@ -74,9 +77,12 @@ class AdminAuthController extends Controller
         $data = $request->validate(['code' => ['required', 'string', 'max:20']]);
         $user = $request->user('staff');
 
+        $this->guardMfaLockout($user);
+
         if ($this->auth->confirmedMfa($user) === null) {
             $codes = $this->auth->confirmEnrollment($user, $data['code']);
             if ($codes === null) {
+                $this->recordMfaFailure($user);
                 throw ValidationException::withMessages(['code' => 'Kode tidak cocok. Pastikan jam perangkat sesuai, lalu coba lagi.']);
             }
             $this->passMfa($request, 'staff.mfa_enrolled');
@@ -90,6 +96,7 @@ class AdminAuthController extends Controller
         }
         if (! $this->auth->verifyChallenge($user, $data['code'])) {
             RateLimiter::hit($key, 600);
+            $this->recordMfaFailure($user);
             throw ValidationException::withMessages(['code' => 'Kode tidak valid atau sudah dipakai.']);
         }
         RateLimiter::clear($key);
@@ -100,9 +107,14 @@ class AdminAuthController extends Controller
 
     public function logout(Request $request): RedirectResponse
     {
+        $staffId = $request->user('staff')?->id;
         Auth::guard('staff')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        Inertia::clearHistory(); // buang history terenkripsi (data peserta/MFA) di browser
+        if ($staffId !== null) {
+            $this->audit->record($staffId, 'staff.logout', 'user', $staffId);
+        }
 
         return redirect()->route('admin.login');
     }
@@ -121,7 +133,7 @@ class AdminAuthController extends Controller
         ]);
 
         $ok = DB::transaction(function () use ($tokens, $data) {
-            $token = $tokens->consume($data['token'], ['password_reset']);
+            $token = $tokens->consume($data['token'], ['staff_invite']);
             if ($token === null || ! $token->user?->isActive() || ! $this->auth->isStaff($token->user)) {
                 return false;
             }
@@ -130,6 +142,7 @@ class AdminAuthController extends Controller
                 'email_verified_at' => $token->user->email_verified_at ?? now(),
             ])->save();
             DB::table('sessions')->where('user_id', $token->user->id)->delete(); // cabut sesi staf lama
+            $this->participantSessions->revokeAllFor($token->user);            // dan sesi portal (BFF)
             $this->audit->record($token->user->id, 'staff.password_set', 'user', $token->user->id);
 
             return true;
@@ -142,10 +155,31 @@ class AdminAuthController extends Controller
         return redirect()->route('admin.login')->with('success', 'Kata sandi tersimpan. Silakan masuk.');
     }
 
+    /** Lockout progresif: N kegagalan MFA per akun per 24 jam → terkunci sampai direset super admin. */
+    private function guardMfaLockout(User $user): void
+    {
+        if (RateLimiter::tooManyAttempts(self::mfaDayKey($user), (int) config('bukajalan.admin.mfa_daily_failure_limit', 15))) {
+            throw ValidationException::withMessages(['code' => 'Akun dikunci sementara karena terlalu banyak percobaan. Hubungi super admin.']);
+        }
+    }
+
+    private function recordMfaFailure(User $user): void
+    {
+        RateLimiter::hit(self::mfaDayKey($user), 86400);
+        $this->audit->record($user->id, 'staff.mfa_failed', 'user', $user->id);
+    }
+
+    public static function mfaDayKey(User $user): string
+    {
+        return 'admin-mfa-day:'.$user->id;
+    }
+
     private function passMfa(Request $request, string $action): void
     {
         $request->session()->regenerate();
         $request->session()->put('staff.mfa_passed', true);
+        $request->session()->put('staff.authenticated_at', now()->getTimestamp());
+        Inertia::clearHistory(); // halaman setup MFA (secret) tidak tersisa di history
         $this->audit->record($request->user('staff')->id, $action, 'user', $request->user('staff')->id);
     }
 }

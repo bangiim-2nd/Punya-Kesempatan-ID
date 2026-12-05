@@ -1,7 +1,7 @@
 import type { InputHTMLAttributes, ReactNode } from 'react';
 
 export type SharedProps = {
-    staff: { name: string; roles: { role: string; scope_type: string; scope_id: string | null }[]; mfa_passed: boolean } | null;
+    staff: { name: string; roles: { role: string; scope_type: string }[]; mfa_passed: boolean } | null;
     flash: { success: string | null; error: string | null };
 };
 

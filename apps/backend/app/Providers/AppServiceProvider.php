@@ -56,6 +56,9 @@ class AppServiceProvider extends ServiceProvider
             'BFF_SERVICE_SECRET minimal 32 karakter dan bukan placeholder/test' => strlen($secret) < 32
                 || preg_match('/^(change-me|test-|ci-)/i', $secret) === 1,
             'BJ_PORTAL_URL harus https' => ! str_starts_with($portal, 'https://'),
+            // Link undangan staf memakai APP_URL; pencabutan sesi staf memakai tabel sessions (review E07 N4).
+            'APP_URL harus https' => ! str_starts_with((string) config('app.url'), 'https://'),
+            'SESSION_DRIVER harus database' => config('session.driver') !== 'database',
         ]));
 
         if ($problems !== []) {

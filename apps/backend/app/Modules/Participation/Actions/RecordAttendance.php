@@ -42,8 +42,9 @@ final class RecordAttendance
             throw new AuthorizationException('Bukan fasilitator untuk lab ini.');
         }
 
-        if ($registration->status !== Registration::CONFIRMED) {
-            throw ApiException::stateConflict('Kehadiran hanya untuk registrasi terkonfirmasi.');
+        // Analog ReviewProgress: staf tidak boleh mencatat kehadiran/Connect untuk dirinya sendiri.
+        if ($registration->user_id === $facilitator->id) {
+            throw new AuthorizationException('Tidak boleh mencatat kehadiran sendiri.');
         }
 
         if ($confirmConnect && ! in_array($status, ['attended', 'completed'], true)) {
@@ -51,10 +52,37 @@ final class RecordAttendance
         }
 
         return DB::transaction(function () use ($facilitator, $registration, $sessionKey, $status, $confirmConnect) {
-            $attendance = Attendance::query()->updateOrCreate(
-                ['registration_id' => $registration->id, 'session_key' => $sessionKey],
-                ['status' => $status, 'recorded_by' => $facilitator->id, 'recorded_at' => now()],
-            );
+            // Serialisasi per registrasi: cek status & Connect di bawah lock (anti-race absent vs connect).
+            $locked = Registration::query()->whereKey($registration->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== Registration::CONFIRMED) {
+                throw ApiException::stateConflict('Kehadiran hanya untuk registrasi terkonfirmasi.');
+            }
+
+            $attendance = Attendance::query()->where('registration_id', $registration->id)->where('session_key', $sessionKey)->lockForUpdate()->first()
+                ?? new Attendance(['registration_id' => $registration->id, 'session_key' => $sessionKey]);
+
+            if ($status === 'absent' && $attendance->connect_confirmed_at !== null) {
+                throw ApiException::stateConflict('Connect sudah dikonfirmasi; koreksi menjadi tidak hadir lewat pencabutan stempel oleh program manager.');
+            }
+
+            $now = now();
+            // Waktu kejadian tidak pernah ditimpa → laporan dengan cut-off lampau stabil (§15).
+            if ($attendance->status !== $status) {
+                $attendance->forceFill(['status' => $status, 'recorded_by' => $facilitator->id, 'recorded_at' => $now]);
+            }
+            if (in_array($status, ['attended', 'completed'], true) && $attendance->first_attended_at === null) {
+                $attendance->first_attended_at = $now;
+            }
+            if ($status === 'completed' && $attendance->completed_at === null) {
+                $attendance->completed_at = $now;
+            }
+            if ($status !== 'completed') {
+                $attendance->completed_at = null;
+            }
+            if ($confirmConnect && $attendance->connect_confirmed_at === null) {
+                $attendance->connect_confirmed_at = $now;
+            }
+            $attendance->save();
 
             $this->audit->record($facilitator->id, 'attendance.recorded', 'attendance', $attendance->id, [
                 'session_key' => $sessionKey, 'status' => $status, 'confirm_connect' => $confirmConnect,

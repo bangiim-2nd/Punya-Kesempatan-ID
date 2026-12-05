@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Catalog\Models\Lab;
 use App\Modules\Catalog\Models\Program;
 use App\Modules\Identity\Models\RoleAssignment;
+use App\Modules\Identity\Services\SessionManager;
 use App\Modules\Notification\Services\OutboxWriter;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Database\QueryException;
@@ -16,12 +17,13 @@ use Illuminate\Validation\ValidationException;
 /**
  * Pemberian role staf ter-scope (§9, ADR-009/014). Dipakai Admin Center & `staff:invite`.
  * - Matriks role × scope dijaga CHECK constraint; scope harus menunjuk program/lab yang ada.
- * - Akun baru / belum bersandi → undangan atur sandi lewat outbox.
+ * - Akun baru / belum bersandi → undangan atur sandi lewat outbox (token `staff_invite`).
+ * - Peserta bersandi yang pertama kali menjadi staf → sandi dikosongkan & diundang ulang.
  * - Selalu diaudit (`role.assigned`), aktor null = CLI.
  */
 final class AssignStaffRole
 {
-    public function __construct(private AuditLogger $audit, private OutboxWriter $outbox) {}
+    public function __construct(private AuditLogger $audit, private OutboxWriter $outbox, private SessionManager $sessions) {}
 
     /** @return array{assignment: RoleAssignment, invited: bool, created: bool} */
     public function __invoke(?User $actor, string $email, string $name, string $role, string $scopeType, ?string $scopeId): array
@@ -47,9 +49,17 @@ final class AssignStaffRole
                     $user = new User(['name' => $name, 'email' => $email]);
                     $user->forceFill(['status' => 'active'])->save();
                 }
+                $wasStaff = $user->roleAssignments()->exists();
                 $assignment = RoleAssignment::query()->firstOrCreate([
                     'user_id' => $user->id, 'role' => $role, 'scope_type' => $scopeType, 'scope_id' => $scopeId,
                 ]);
+
+                // Peserta bersandi yang baru menjadi staf: sandi peserta (kebijakan lebih lemah) tidak
+                // boleh menjadi kredensial admin → kosongkan & wajib atur sandi via undangan staf.
+                if (! $wasStaff && $user->password !== null) {
+                    $user->forceFill(['password' => null])->save();
+                    $this->sessions->revokeAllFor($user);
+                }
 
                 return [$user, $assignment, $assignment->wasRecentlyCreated];
             });

@@ -45,7 +45,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(new ApiErrorRenderer);
 
         // Jangan pernah flash input sensitif ke session (§16).
-        $exceptions->dontFlash(['password', 'password_confirmation', 'current_password', 'token', 'email']);
+        // Teks bebas & kode MFA tidak di-flash kembali ke sesi saat validasi gagal (review privacy E07 N7).
+        $exceptions->dontFlash(['password', 'password_confirmation', 'current_password', 'token', 'email', 'code',
+            'issue_summary', 'proposed_action', 'note']);
 
         // QueryException memuat SQL + binding (bisa berisi email/token). Laporkan
         // hanya SQLSTATE + request id; jangan biarkan Laravel menulis pesan lengkap.

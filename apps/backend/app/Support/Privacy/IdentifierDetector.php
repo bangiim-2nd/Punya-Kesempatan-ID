@@ -16,7 +16,9 @@ final class IdentifierDetector
     private const PATTERNS = [
         'email' => '/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i',
         'phone' => '/(?<!\d)(?:\+?62|0)[\s\-.]?8(?:[\s\-.]?\d){7,11}(?!\d)/',
-        'long_number' => '/(?<!\d)\d{10,}(?!\d)/',
+        // ≥10 digit berurutan, atau NIK/KK 16 digit berkelompok 4-4-4-4 / 6-6-4 (spasi/titik/strip).
+        // Tanggal + jam ("19.12.2026 10.30") sengaja tidak tertangkap.
+        'long_number' => '/(?<!\d)(?:\d{10,}|\d{4}[\s.\-]\d{4}[\s.\-]\d{4}[\s.\-]\d{4}|\d{6}[\s.\-]\d{6}[\s.\-]\d{4})(?!\d)/',
     ];
 
     public static function find(string $text): ?string

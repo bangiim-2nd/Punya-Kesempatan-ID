@@ -21,8 +21,9 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'staff' => $staff === null ? null : [
                 'name' => $staff->name,
-                'roles' => $staff->roleAssignments()->get(['role', 'scope_type', 'scope_id'])
-                    ->map(fn ($r) => ['role' => $r->role, 'scope_type' => $r->scope_type, 'scope_id' => $r->scope_id])
+                // Role/scope baru dibagikan setelah MFA lolos (review privacy E07 N8).
+                'roles' => ! $request->session()->get('staff.mfa_passed') ? [] : $staff->roleAssignments()->get(['role', 'scope_type'])
+                    ->map(fn ($r) => ['role' => $r->role, 'scope_type' => $r->scope_type])
                     ->all(),
                 'mfa_passed' => (bool) $request->session()->get('staff.mfa_passed'),
             ],

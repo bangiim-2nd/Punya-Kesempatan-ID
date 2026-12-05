@@ -32,12 +32,13 @@ class ReportAdminController extends Controller
 
     public function index(Request $request, KpiReport $report): Response
     {
-        [$programs, $selected, $cutoff] = $this->resolve($request);
+        [$programs, $selected, $cutoff, $monthly] = $this->resolve($request);
 
         return Inertia::render('Reports', [
             'programs' => $programs->map(fn (Program $p) => ['id' => $p->id, 'title' => $p->title, 'is_demo' => (bool) $p->is_demo])->values(),
             'filters' => ['program' => $request->query('program', 'all'), 'cutoff' => $cutoff->setTimezone('Asia/Jakarta')->toDateString()],
-            'report' => $this->rows($report->compute($selected, $cutoff)),
+            'report' => $this->rows($report, $selected, $cutoff),
+            'monthly_cutoff' => $monthly,
             'config' => [
                 'min_cell' => (int) config('bukajalan.reporting.min_cell'),
                 'vop_window_days' => (int) config('bukajalan.reporting.vop_window_days'),
@@ -50,10 +51,11 @@ class ReportAdminController extends Controller
     public function export(Request $request, KpiReport $report, AuditLogger $audit): StreamedResponse
     {
         [, $selected, $cutoff] = $this->resolve($request);
-        $data = $this->rows($report->compute($selected, $cutoff));
+        $data = $this->rows($report, $selected, $cutoff);
 
+        // Konteks cukup untuk merekonstruksi ekspor (review privacy N2): cut-off + jumlah program.
         $audit->record($request->user('staff')->id, 'report.exported', 'program', $selected->count() === 1 ? $selected->first()->id : null, [
-            'view' => 'kpi', 'count' => $selected->count(),
+            'view' => 'kpi', 'count' => $selected->count(), 'cutoff' => $cutoff->setTimezone('Asia/Jakarta')->toDateString(),
         ]);
 
         $filename = 'kpi-buka-jalan-'.$cutoff->setTimezone('Asia/Jakarta')->format('Ymd').'.csv';
@@ -72,7 +74,7 @@ class ReportAdminController extends Controller
         ]);
     }
 
-    /** @return array{0: Collection<int, Program>, 1: Collection<int, Program>, 2: CarbonImmutable} */
+    /** @return array{0: Collection<int, Program>, 1: Collection<int, Program>, 2: CarbonImmutable, 3: bool} */
     private function resolve(Request $request): array
     {
         $programs = StaffScope::reportPrograms($request->user('staff'))->orderBy('slug')->get();
@@ -89,29 +91,63 @@ class ReportAdminController extends Controller
         // Cut-off = akhir hari WIB yang dipilih, tidak melewati saat ini.
         $now = CarbonImmutable::now();
         $cutoff = isset($data['cutoff']) ? CarbonImmutable::parse($data['cutoff'], 'Asia/Jakarta')->endOfDay()->utc() : $now;
+        $cutoff = $cutoff->greaterThan($now) ? $now : $cutoff;
 
-        return [$programs, $selected, $cutoff->greaterThan($now) ? $now : $cutoff];
+        // Peran agregat-saja (research_viewer/super_admin, atau PM yang tidak memegang semua program
+        // terpilih): cut-off dibulatkan ke akhir bulan yang sudah lewat, agar selisih harian tidak
+        // dapat dipakai mengidentifikasi individu (review privacy E07 M2).
+        $operational = StaffScope::programs($request->user('staff'), 'program_manager')->whereIn('id', $selected->pluck('id'))->count() === $selected->count();
+        if (! $operational) {
+            $wib = $cutoff->setTimezone('Asia/Jakarta');
+            $monthEnd = $wib->endOfMonth();
+            $cutoff = ($monthEnd->greaterThan($now) ? $wib->startOfMonth()->subSecond() : $monthEnd)->utc();
+        }
+
+        return [$programs, $selected, $cutoff, ! $operational];
     }
 
-    /** Terapkan ambang publikasi. Persen hanya bila pembilang & denominator lolos ambang. */
-    private function rows(array $computed): array
+    /**
+     * Ambang publikasi (§15, review privacy E07 M2):
+     * - primer: nilai 1..min-1 disembunyikan;
+     * - komplementer: bila (hadir − nilai) atau (langkah pertama − terverifikasi) berada di 1..min-1;
+     * - lintas program: pada agregat beberapa program, metrik disembunyikan bila tepat satu program
+     *   memiliki sel kecil (selisih "semua" − program lain akan membukanya).
+     * Persen hanya bila pembilang & denominator lolos.
+     */
+    private function rows(KpiReport $report, Collection $selected, CarbonImmutable $cutoff): array
     {
-        $denominator = KpiReport::suppress($computed['metrics']['attended']);
+        $computed = $report->compute($selected, $cutoff);
+        $raw = $computed['metrics'];
+        $min = (int) config('bukajalan.reporting.min_cell');
+        $small = fn (int $n): bool => $n > 0 && $n < $min;
+        $perProgram = $selected->count() > 1 ? $selected->map(fn ($p) => $report->compute([$p], $cutoff)['metrics']) : collect();
+
+        $value = function (string $key) use ($raw, $small, $perProgram): ?int {
+            $v = $raw[$key];
+            $hidden = $small($v)
+                || ($key !== 'attended' && $small($raw['attended'] - $v))
+                || ($key === 'first_step_verified' && $small($raw['first_step'] - $v))
+                || $perProgram->filter(fn ($m) => $small($m[$key]))->count() === 1;
+
+            return $hidden ? null : $v;
+        };
+
+        $denominator = $value('attended');
         $targets = config('bukajalan.reporting.targets');
 
         return [
             'cutoff' => $computed['cutoff'],
             'denominator' => $denominator,
             'programs_without_date' => $computed['programs_without_date'],
-            'min_cell' => (int) config('bukajalan.reporting.min_cell'),
-            'rows' => collect(self::LABELS)->map(function (string $label, string $key) use ($computed, $denominator, $targets) {
-                $value = KpiReport::suppress($computed['metrics'][$key]);
+            'min_cell' => $min,
+            'rows' => collect(self::LABELS)->map(function (string $label, string $key) use ($value, $denominator, $targets) {
+                $v = $value($key);
 
                 return [
                     'key' => $key,
                     'label' => $label,
-                    'value' => $value,
-                    'rate' => ($key !== 'attended' && $value !== null && $denominator) ? round($value / $denominator * 100, 1) : null,
+                    'value' => $v,
+                    'rate' => ($key !== 'attended' && $v !== null && $denominator) ? round($v / $denominator * 100, 1) : null,
                     'targets' => $targets[$key === 'first_step_verified' ? 'first_step' : $key] ?? null,
                 ];
             })->values()->all(),

@@ -36,6 +36,7 @@ class AttendanceAdminController extends Controller
         $roster = Registration::query()
             ->where('registrations.lab_id', $lab->id)
             ->where('registrations.status', Registration::CONFIRMED)
+            ->where('registrations.user_id', '!=', $staff->id) // tidak mencatat kehadiran sendiri
             ->with(['user:id,name'])
             ->leftJoin('attendance', fn ($j) => $j->on('attendance.registration_id', '=', 'registrations.id')
                 ->where('attendance.session_key', self::SESSION_KEY))

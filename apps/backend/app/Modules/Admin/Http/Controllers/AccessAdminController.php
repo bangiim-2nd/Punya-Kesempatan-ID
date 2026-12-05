@@ -8,6 +8,8 @@ use App\Modules\Admin\Services\StaffAuth;
 use App\Modules\Admin\Support\StaffScope;
 use App\Modules\Catalog\Models\Program;
 use App\Modules\Identity\Models\RoleAssignment;
+use App\Modules\Identity\Services\SessionManager;
+use App\Modules\Notification\Services\OutboxWriter;
 use App\Support\Audit\AuditLogger;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -15,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -30,7 +33,16 @@ use Inertia\Response;
  */
 class AccessAdminController extends Controller
 {
-    public function index(Request $request): Response
+    /** Role yang membuka data pribadi peserta. */
+    private const DATA_ROLES = ['facilitator', 'follow_up_officer', 'program_manager'];
+
+    public const BREAK_GLASS_REASONS = [
+        'insiden_layanan' => 'Insiden layanan yang perlu ditangani langsung',
+        'pengganti_petugas' => 'Menggantikan petugas yang berhalangan',
+        'permintaan_audit' => 'Permintaan audit/pemeriksaan resmi',
+    ];
+
+    public function index(Request $request, AuditLogger $logger): Response
     {
         $this->authorizeSuperAdmin($request);
 
@@ -45,7 +57,10 @@ class AccessAdminController extends Controller
             ->orderByDesc('a.timestamp')->limit(150)
             ->get(['a.id', 'a.action', 'a.resource_type', 'a.resource_id', 'a.timestamp', 'a.safe_metadata', 'u.name as actor']);
 
+        $logger->record($request->user('staff')->id, 'pii.viewed', 'role_assignment', null, ['view' => 'access', 'count' => $assignments->count()]);
+
         return Inertia::render('Access', [
+            'breakGlassReasons' => self::BREAK_GLASS_REASONS,
             'assignments' => $assignments->map(fn (RoleAssignment $a) => [
                 'id' => $a->id,
                 'user_id' => $a->user_id,
@@ -68,7 +83,7 @@ class AccessAdminController extends Controller
         ]);
     }
 
-    public function assign(Request $request, AssignStaffRole $assign): RedirectResponse
+    public function assign(Request $request, AssignStaffRole $assign, StaffAuth $auth, AuditLogger $audit): RedirectResponse
     {
         $staff = $this->authorizeSuperAdmin($request);
         $data = $request->validate([
@@ -77,9 +92,24 @@ class AccessAdminController extends Controller
             'role' => ['required', Rule::in(RoleAssignment::ROLES)],
             'scope_type' => ['required', Rule::in(['global', 'program', 'lab'])],
             'scope_id' => ['nullable', 'string', 'size:26'],
+            'code' => ['required', 'string', 'max:20'],
+            'break_glass_reason' => ['nullable', Rule::in(array_keys(self::BREAK_GLASS_REASONS))],
         ]);
 
+        // Memberi role ke diri sendiri yang membuka data peserta = break-glass beralasan (§9).
+        $self = User::normalizeEmail($data['email']) === $staff->normalized_email;
+        if ($self && in_array($data['role'], self::DATA_ROLES, true) && empty($data['break_glass_reason'])) {
+            throw ValidationException::withMessages(['break_glass_reason' => 'Pilih alasan break-glass untuk memberi akses data peserta ke diri sendiri.']);
+        }
+
+        $this->stepUp($staff, $data['code'], $auth);
         $result = $assign($staff, $data['email'], $data['name'], $data['role'], $data['scope_type'], $data['scope_id'] ?? null);
+
+        if ($self && $result['created'] && in_array($data['role'], self::DATA_ROLES, true)) {
+            $audit->record($staff->id, 'role.break_glass', 'role_assignment', $result['assignment']->id, [
+                'role' => $data['role'], 'scope_type' => $data['scope_type'], 'reason_code' => $data['break_glass_reason'],
+            ]);
+        }
 
         return back()->with('success', match (true) {
             ! $result['created'] => 'Role tersebut sudah dimiliki.',
@@ -88,9 +118,10 @@ class AccessAdminController extends Controller
         });
     }
 
-    public function revoke(Request $request, string $id, AuditLogger $audit): RedirectResponse
+    public function revoke(Request $request, string $id, AuditLogger $audit, StaffAuth $auth): RedirectResponse
     {
         $staff = $this->authorizeSuperAdmin($request);
+        $this->stepUp($staff, $request->validate(['code' => ['required', 'string', 'max:20']])['code'], $auth);
 
         DB::transaction(function () use ($id, $staff, $audit) {
             $a = RoleAssignment::query()->lockForUpdate()->findOrFail($id);
@@ -111,7 +142,7 @@ class AccessAdminController extends Controller
         return back()->with('success', 'Role dicabut.');
     }
 
-    public function resetMfa(Request $request, string $userId, StaffAuth $auth, AuditLogger $audit): RedirectResponse
+    public function resetMfa(Request $request, string $userId, StaffAuth $auth, AuditLogger $audit, OutboxWriter $outbox, SessionManager $sessions): RedirectResponse
     {
         $staff = $this->authorizeSuperAdmin($request);
         $data = $request->validate(['code' => ['required', 'string', 'max:20']]);
@@ -122,24 +153,36 @@ class AccessAdminController extends Controller
         $target = User::query()->findOrFail($userId);
         abort_unless($auth->isStaff($target), 404);
 
+        $this->stepUp($staff, $data['code'], $auth);
+
+        // Anti-TOFU: sandi juga dikosongkan → staf harus membuktikan kepemilikan email lewat
+        // undangan sebelum dapat mendaftarkan authenticator baru (review privacy E07 M5).
+        DB::transaction(function () use ($target, $sessions) {
+            DB::table('staff_recovery_codes')->where('user_id', $target->id)->delete();
+            DB::table('staff_mfa')->where('user_id', $target->id)->delete();
+            DB::table('sessions')->where('user_id', $target->id)->delete();
+            $target->forceFill(['password' => null])->save();
+            $sessions->revokeAllFor($target);
+        });
+        RateLimiter::clear(AdminAuthController::mfaDayKey($target));
+        $outbox->enqueue($target, 'staff.invite', 'staff.invite:'.$target->id.':'.Str::ulid());
+        $audit->record($staff->id, 'staff.mfa_reset', 'user', $target->id, []);
+
+        return back()->with('success', "MFA {$target->name} direset. Undangan atur sandi dikirim; MFA wajib diaktifkan ulang.");
+    }
+
+    /** Step-up: konfirmasi kode MFA (TOTP/pemulihan) milik super admin untuk aksi berisiko tinggi. */
+    private function stepUp(User $staff, string $code, StaffAuth $auth): void
+    {
         $key = 'admin-stepup:'.$staff->id;
         if (RateLimiter::tooManyAttempts($key, 5)) {
             throw ValidationException::withMessages(['code' => 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.']);
         }
-        if (! $auth->verifyChallenge($staff, $data['code'])) {
+        if (! $auth->verifyChallenge($staff, $code)) {
             RateLimiter::hit($key, 600);
             throw ValidationException::withMessages(['code' => 'Kode MFA Anda tidak sesuai.']);
         }
         RateLimiter::clear($key);
-
-        DB::transaction(function () use ($target) {
-            DB::table('staff_recovery_codes')->where('user_id', $target->id)->delete();
-            DB::table('staff_mfa')->where('user_id', $target->id)->delete();
-            DB::table('sessions')->where('user_id', $target->id)->delete();
-        });
-        $audit->record($staff->id, 'staff.mfa_reset', 'user', $target->id, []);
-
-        return back()->with('success', "MFA {$target->name} direset. Staf wajib mengaktifkan MFA lagi saat masuk.");
     }
 
     private function authorizeSuperAdmin(Request $request): User

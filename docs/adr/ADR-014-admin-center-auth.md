@@ -33,3 +33,18 @@
 - ~~Reset MFA staf yang kehilangan ponsel dan kode pemulihan~~ → diputuskan di ADR-016 (step-up super admin + audit; aturan empat mata menyusul).
 - Durasi session staf (saat ini 120 menit, idle) dan re-autentikasi untuk aksi sensitif (ekspor).
 - WebAuthn/passkey sebagai opsi MFA tambahan (pasca-pilot).
+
+## Tindak lanjut review E07 (bj-qa & bj-privacy-guard)
+- **History browser (Inertia):** semua halaman admin mengirim `encryptHistory`. History dibersihkan (`clearHistory`) saat logout, saat sesi absolut berakhir, dan setelah MFA lolos (halaman setup MFA tidak tersisa). Kunci enkripsi dikelola Inertia di sessionStorage dan bukan data aplikasi.
+- **Header & CSP:** `AdminSecurityHeaders` berlaku untuk **seluruh** `/admin`, termasuk halaman masuk dan atur sandi: no-store, noindex, `X-Frame-Options: DENY`, nosniff, no-referrer. CSP ketat (`frame-ancestors 'none'`, `script-src 'self'`) dipasang di staging/production.
+- **Sesi absolut:** 8 jam (`BJ_ADMIN_ABSOLUTE_SESSION_MINUTES`) di samping idle 120 menit. Setelahnya, login dan MFA ulang. Logout diaudit (`staff.logout`).
+- **Role di shared props** baru dikirim setelah MFA lolos, tanpa `scope_id`.
+- **Kredensial staf terpisah dari peserta:**
+  - Undangan memakai purpose token `staff_invite`, yang hanya diterima `/admin/atur-sandi`.
+  - Lupa/reset sandi peserta mengabaikan akun ber-role (tetap 202 generik).
+  - Setiap perubahan sandi mencabut sesi portal dan admin.
+  - Peserta bersandi yang pertama kali menjadi staf: sandinya dikosongkan dan ia wajib atur sandi via undangan staf.
+- **MFA:**
+  - Lockout progresif: 15 kegagalan per akun per 24 jam, lalu terkunci sampai super admin mereset MFA.
+  - Audit `staff.mfa_failed` dan `staff.login_failed` (tanpa email).
+- **Fail-fast production:** `APP_URL` wajib https (link undangan) dan `SESSION_DRIVER=database` (pencabutan sesi staf).

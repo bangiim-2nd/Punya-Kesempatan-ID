@@ -38,6 +38,24 @@ function odStaff(string $role, string $scopeType, ?string $scopeId, bool $act = 
     return $u;
 }
 
+/** Aktifkan MFA untuk staf; kembalikan secret. */
+function odMfa(User $u): string
+{
+    $secret = Totp::generateSecret();
+    DB::table('staff_mfa')->insert(['id' => strtolower((string) Str::ulid()), 'user_id' => $u->id, 'secret' => encrypt($secret, false), 'confirmed_at' => now()]);
+
+    return $secret;
+}
+
+/** Kode step-up sekali pakai: kode pemulihan baru untuk staf (TOTP jam nyata hanya 3 langkah valid). */
+function odCode(User $u): string
+{
+    $code = strtolower(Str::random(10));
+    DB::table('staff_recovery_codes')->insert(['id' => strtolower((string) Str::ulid()), 'user_id' => $u->id, 'code_hash' => hash('sha256', $code)]);
+
+    return $code;
+}
+
 function odOpp(array $o = []): array
 {
     return array_merge(['program_id' => test()->program->id, 'category' => 'skill', 'title' => 'Kelas data gratis',
@@ -160,12 +178,13 @@ it('hanya super admin yang membuka Akses & Privasi', function () {
 
 it('super admin memberi role (undangan untuk akun baru) dan mencabutnya; diaudit', function () {
     $admin = odStaff('super_admin', 'global', null);
+    $secret = odMfa($admin);
 
-    $this->post('/admin/akses/role', ['email' => 'fas.baru@example.test', 'name' => 'Fas Baru', 'role' => 'facilitator', 'scope_type' => 'program', 'scope_id' => $this->program->id])
+    $this->post('/admin/akses/role', ['email' => 'fas.baru@example.test', 'name' => 'Fas Baru', 'role' => 'facilitator', 'scope_type' => 'program', 'scope_id' => $this->program->id, 'code' => odCode($admin)])
         ->assertSessionHasErrors('role'); // matriks: fasilitator hanya scope lab
-    $this->post('/admin/akses/role', ['email' => 'fas.baru@example.test', 'name' => 'Fas Baru', 'role' => 'facilitator', 'scope_type' => 'lab', 'scope_id' => strtolower((string) Str::ulid())])
+    $this->post('/admin/akses/role', ['email' => 'fas.baru@example.test', 'name' => 'Fas Baru', 'role' => 'facilitator', 'scope_type' => 'lab', 'scope_id' => strtolower((string) Str::ulid()), 'code' => odCode($admin)])
         ->assertSessionHasErrors('scope_id');
-    $this->post('/admin/akses/role', ['email' => 'fas.baru@example.test', 'name' => 'Fas Baru', 'role' => 'facilitator', 'scope_type' => 'lab', 'scope_id' => $this->lab->id])
+    $this->post('/admin/akses/role', ['email' => 'fas.baru@example.test', 'name' => 'Fas Baru', 'role' => 'facilitator', 'scope_type' => 'lab', 'scope_id' => $this->lab->id, 'code' => odCode($admin)])
         ->assertSessionHasNoErrors()->assertSessionHas('success', 'Role diberikan; undangan atur sandi dikirim.');
 
     $a = RoleAssignment::query()->where('role', 'facilitator')->firstOrFail();
@@ -177,7 +196,7 @@ it('super admin memberi role (undangan untuk akun baru) dan mencabutnya; diaudit
 
     // Sesi staf yang kehilangan semua role dicabut.
     DB::table('sessions')->insert(['id' => 'sess-fas', 'user_id' => $a->user_id, 'payload' => '', 'last_activity' => time()]);
-    $this->delete("/admin/akses/role/{$a->id}")->assertSessionHasNoErrors();
+    $this->delete("/admin/akses/role/{$a->id}", ['code' => odCode($admin)])->assertSessionHasNoErrors();
     expect(RoleAssignment::query()->whereKey($a->id)->exists())->toBeFalse()
         ->and(DB::table('sessions')->where('id', 'sess-fas')->exists())->toBeFalse()
         ->and(DB::table('audit_logs')->where('action', 'role.revoked')->count())->toBe(1);
@@ -185,9 +204,11 @@ it('super admin memberi role (undangan untuk akun baru) dan mencabutnya; diaudit
 
 it('super admin terakhir tidak dapat dicabut', function () {
     $admin = odStaff('super_admin', 'global', null);
+    $secret = odMfa($admin);
     $own = RoleAssignment::query()->where('user_id', $admin->id)->firstOrFail();
 
-    $this->delete("/admin/akses/role/{$own->id}")->assertSessionHasErrors('action');
+    $this->delete("/admin/akses/role/{$own->id}")->assertSessionHasErrors('code'); // tanpa step-up
+    $this->delete("/admin/akses/role/{$own->id}", ['code' => odCode($admin)])->assertSessionHasErrors('action');
     expect(RoleAssignment::query()->whereKey($own->id)->exists())->toBeTrue();
 });
 

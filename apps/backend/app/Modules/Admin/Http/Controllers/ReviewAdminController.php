@@ -6,6 +6,7 @@ use App\Modules\ActionPlan\Actions\ReviewProgress;
 use App\Modules\Admin\Support\StaffScope;
 use App\Support\Audit\AuditLogger;
 use App\Support\Http\ApiException;
+use App\Support\Privacy\IdentifierDetector;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -26,6 +27,13 @@ class ReviewAdminController extends Controller
         'bukti_kurang' => 'Bukti/keterangan belum cukup',
         'perlu_klarifikasi' => 'Perlu klarifikasi langkah yang dilakukan',
         'belum_sesuai_rencana' => 'Belum sesuai rencana yang disimpan',
+    ];
+
+    /** Alasan pencabutan verifikasi (terstruktur; tampil ke peserta). */
+    public const REVOKE_REASONS = [
+        'bukti_tidak_valid' => 'Bukti ternyata tidak sesuai',
+        'salah_input' => 'Verifikasi tercatat karena kesalahan input',
+        'permintaan_peserta' => 'Atas permintaan peserta',
     ];
 
     public function index(Request $request, AuditLogger $audit): Response
@@ -55,14 +63,35 @@ class ReviewAdminController extends Controller
             ->limit(100)
             ->get(['pu.id', 'pu.note', 'pu.submitted_at', 'ap.goal', 'ap.action', 'ap.version', 'u.name', 'labs.title as lab']);
 
-        $audit->record($staff->id, 'pii.viewed', 'progress_update', null, ['view' => 'review_queue', 'count' => $rows->count()]);
+        // Verifikasi yang masih berlaku (keputusan terakhir = verified) → dapat dicabut beralasan (AC08/AC12).
+        $latestDecision = DB::table('verifications')->select('progress_update_id', DB::raw('MAX(verified_at) as last_at'))->groupBy('progress_update_id');
+        $verified = DB::table('verifications as v')
+            ->joinSub($latestDecision, 'lv', fn ($j) => $j->on('lv.progress_update_id', '=', 'v.progress_update_id')->on('lv.last_at', '=', 'v.verified_at'))
+            ->join('progress_updates as pu', 'pu.id', '=', 'v.progress_update_id')
+            ->join('action_plans as ap', 'ap.id', '=', 'pu.action_plan_id')
+            ->join('passports as p', 'p.id', '=', 'ap.passport_id')
+            ->join('registrations as r', 'r.id', '=', 'p.registration_id')
+            ->join('users as u', 'u.id', '=', 'r.user_id')
+            ->join('labs', 'labs.id', '=', 'r.lab_id')
+            ->whereIn('r.lab_id', $labIds)
+            ->where('v.decision', 'verified')
+            ->orderByDesc('v.verified_at')
+            ->limit(100)
+            ->get(['pu.id', 'pu.submitted_at', 'v.verified_at', 'ap.goal', 'ap.version', 'u.name', 'labs.title as lab']);
+
+        $audit->record($staff->id, 'pii.viewed', 'progress_update', null, ['view' => 'review_queue', 'count' => $rows->count() + $verified->count()]);
 
         return Inertia::render('Review', [
             'queue' => $rows->map(fn ($r) => [
                 'id' => $r->id, 'name' => $r->name, 'lab' => $r->lab, 'goal' => $r->goal, 'action' => $r->action,
                 'version' => $r->version, 'note' => $r->note, 'submitted_at' => $r->submitted_at,
             ]),
+            'verified' => $verified->map(fn ($r) => [
+                'id' => $r->id, 'name' => $r->name, 'lab' => $r->lab, 'goal' => $r->goal, 'version' => $r->version,
+                'submitted_at' => $r->submitted_at, 'verified_at' => $r->verified_at,
+            ]),
             'reasons' => self::REASONS,
+            'revokeReasons' => self::REVOKE_REASONS,
         ]);
     }
 
@@ -71,12 +100,12 @@ class ReviewAdminController extends Controller
         $data = $request->validate([
             'progress_update_id' => ['required', 'string', 'size:26'],
             'decision' => ['required', Rule::in(['verified', 'needs_revision', 'revoked'])],
-            'reason_code' => ['required_unless:decision,verified', 'nullable', Rule::in(array_keys(self::REASONS))],
-            'note' => ['nullable', 'string', 'max:240'],
+            'reason_code' => ['required_unless:decision,verified', 'nullable', Rule::in(array_keys($request->input('decision') === 'revoked' ? self::REVOKE_REASONS : self::REASONS))],
+            'note' => ['nullable', 'string', 'max:240', IdentifierDetector::rule()],
         ]);
 
         $reason = $data['decision'] === 'verified' ? null
-            : trim(self::REASONS[$data['reason_code']].(filled($data['note'] ?? null) ? ' — '.$data['note'] : ''));
+            : trim((self::REASONS + self::REVOKE_REASONS)[$data['reason_code']].(filled($data['note'] ?? null) ? ' — '.$data['note'] : ''));
 
         try {
             $review($request->user('staff'), $data['progress_update_id'], $data['decision'], $reason);
@@ -84,6 +113,6 @@ class ReviewAdminController extends Controller
             return back()->withErrors(['action' => $e->getMessage()]);
         }
 
-        return back()->with('success', $data['decision'] === 'verified' ? 'Laporan diverifikasi.' : 'Keputusan tersimpan.');
+        return back()->with('success', $data['decision'] === 'verified' ? 'Laporan diverifikasi.' : ($data['decision'] === 'revoked' ? 'Verifikasi dicabut.' : 'Keputusan tersimpan.'));
     }
 }

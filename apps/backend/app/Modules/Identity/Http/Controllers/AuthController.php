@@ -120,7 +120,8 @@ class AuthController extends Controller
 
         if (EmailSendThrottle::allow('pw-reset', $normalized, ClientIp::of($request))) {
             $user = User::query()->where('normalized_email', $normalized)->first();
-            if ($user?->isActive()) {
+            // Akun staf: kredensial Admin Center hanya lewat undangan staf (ADR-016) — tetap 202 generik.
+            if ($user?->isActive() && ! $user->roleAssignments()->exists()) {
                 $outbox->enqueue($user, 'auth.password_reset', 'auth.password_reset:'.$user->id.':'.Str::ulid());
             }
         }
@@ -139,7 +140,7 @@ class AuthController extends Controller
 
         $user = DB::transaction(function () use ($data) {
             $token = $this->tokens->consume($data['token'], ['password_reset']);
-            if ($token === null || ! $token->user?->isActive()) {
+            if ($token === null || ! $token->user?->isActive() || $token->user->roleAssignments()->exists()) {
                 return null;
             }
 
@@ -155,8 +156,9 @@ class AuthController extends Controller
                 DB::afterCommit(fn () => event(new EmailVerified($user->id, 'password_reset')));
             }
 
-            // Ganti sandi = cabut semua sesi lama.
+            // Ganti sandi = cabut semua sesi lama (peserta & admin).
             $this->sessions->revokeAllFor($user);
+            DB::table('sessions')->where('user_id', $user->id)->delete();
 
             return $user;
         });

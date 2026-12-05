@@ -53,3 +53,23 @@
 - Aturan empat mata untuk reset MFA dan pemberian `super_admin`.
 - Alur permintaan penghapusan/anonimisasi dan siklus backup (E08).
 - Manajemen mitra (`partners`) beserta verifikasinya.
+
+## Tindak lanjut review E07
+- **Step-up MFA untuk semua perubahan role:** beri maupun cabut role wajib memasukkan kode MFA (TOTP atau kode pemulihan) super admin. Pola ini sama dengan reset MFA.
+- **Break-glass:**
+  - Super admin yang memberi role pembuka data peserta (`facilitator`, `follow_up_officer`, `program_manager`) ke **dirinya sendiri** wajib memilih alasan terstruktur.
+  - Selain `role.assigned`, dicatat juga `role.break_glass` beserta `reason_code`.
+  - Membuka halaman Akses & Privasi diaudit (`pii.viewed`, view `access`).
+- **Reset MFA anti-TOFU:**
+  - Reset juga mengosongkan sandi, mencabut semua sesi, dan mengirim undangan staf baru. Pendaftaran authenticator berikutnya jadi terikat pada bukti kepemilikan email.
+  - Lockout MFA ikut dibersihkan.
+- **Issue Log tetap per program (keputusan):** staf ber-scope lab dapat melihat isu seluruh programnya karena isi isu wajib bebas identitas. `IdentifierDetector` kini juga menangkap NIK/KK berkelompok (4-4-4-4 / 6-6-4), tetapi sengaja tidak menangkap tanggal + jam. Teks isu, catatan review, dan kode MFA tidak di-flash kembali ke sesi.
+- **Catatan keputusan review** (tampil ke peserta) ikut diperiksa `IdentifierDetector`.
+- **Kehadiran:**
+  - Fasilitator tidak boleh mencatat kehadiran atau Connect untuk dirinya sendiri, dan barisnya disembunyikan dari roster.
+  - Koreksi menjadi "tidak hadir" setelah Connect ditolak. Connect harus dicabut dulu lewat `RevokeStamp` oleh program manager, yang juga membuka kembali `connect_confirmed_at`.
+  - Pemeriksaannya berjalan di bawah lock registrasi.
+- **Review:** tab "Terverifikasi" menampilkan verifikasi yang berlaku, dengan aksi cabut beralasan terstruktur (AC08/AC12).
+- **Program & Lab:**
+  - Promosi waitlist hanya untuk program `published`.
+  - Rilis link Zoom hanya berubah bila field `release_joining_info` dikirim.

@@ -38,3 +38,16 @@
 - Definisi milestone VOP final serta jenis bukti yang diterima.
 - Ambang publikasi final, misalnya untuk laporan eksternal.
 - Re-autentikasi (MFA ulang) sebelum ekspor.
+
+## Tindak lanjut review E07
+- **Waktu kejadian stabil:**
+  - `attendance.first_attended_at`, `completed_at`, dan `connect_confirmed_at` tidak pernah ditimpa. `recorded_at` hanya berubah bila status berubah.
+  - Kohort memakai `first_attended_at ≤ cut-off`, dan "Sesi selesai" memakai `completed_at ≤ cut-off`.
+  - Hasilnya, laporan dengan cut-off lampau tidak berubah karena konfirmasi Connect atau pencatatan ulang sesudahnya.
+- **Anti-differencing:**
+  - Supresi komplementer: nilai disembunyikan bila (hadir − nilai) atau (langkah pertama − terverifikasi) jatuh di 1..min−1.
+  - Agregat beberapa program menyembunyikan metrik bila **tepat satu** program memiliki sel kecil.
+  - Untuk peran agregat-saja (`research_viewer`, `super_admin`, atau PM yang tidak memegang semua program terpilih), cut-off dibulatkan ke **akhir bulan yang sudah lewat**. Program manager yang memegang program tersebut (sudah melihat data operasional) tetap bebas memilih tanggal.
+- **Ambang:** `BJ_REPORT_MIN_CELL` di-clamp minimal 5.
+- **Audit ekspor:** mencatat `cutoff` dan jumlah program.
+- **Sisa risiko:** program manager yang membandingkan laporan harian dengan data operasionalnya sendiri tidak dicegah, karena mereka memang berwenang melihat data tersebut. Pembulatan atau noise untuk laporan eksternal masih TBD.

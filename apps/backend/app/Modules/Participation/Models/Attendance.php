@@ -28,6 +28,11 @@ class Attendance extends Model
 
     protected function casts(): array
     {
-        return ['recorded_at' => 'immutable_datetime'];
+        return [
+            'recorded_at' => 'immutable_datetime',
+            'first_attended_at' => 'immutable_datetime',
+            'completed_at' => 'immutable_datetime',
+            'connect_confirmed_at' => 'immutable_datetime',
+        ];
     }
 }

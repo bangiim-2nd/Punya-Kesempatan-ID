@@ -42,6 +42,10 @@ final class RevokeStamp
             }
 
             $stamp->forceFill(['revoked_at' => now(), 'reason' => $reasonCode])->save();
+            if ($stamp->mission->code === 'connect' && $stamp->source_type === 'attendance') {
+                // Connect dicabut → konfirmasi pada kehadiran dibuka lagi (koreksi absent jadi mungkin).
+                DB::table('attendance')->where('id', $stamp->source_id)->update(['connect_confirmed_at' => null]);
+            }
             $this->audit->record($actor->id, 'stamp.revoked', 'passport_stamp', $stamp->id, [
                 'mission' => $stamp->mission->code, 'reason_code' => $reasonCode,
             ]);

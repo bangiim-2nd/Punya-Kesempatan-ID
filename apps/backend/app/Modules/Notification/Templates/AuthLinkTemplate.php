@@ -64,7 +64,7 @@ final class AuthLinkTemplate implements OutboxTemplate
     /** Undangan staf: atur sandi Admin Center (MFA wajib setelahnya). */
     public static function staffInvite(TokenService $tokens): self
     {
-        return new self($tokens, 'password_reset', '/admin/atur-sandi',
+        return new self($tokens, 'staff_invite', '/admin/atur-sandi',
             'Undangan Admin Center Buka Jalan',
             'Kamu ditambahkan sebagai staf Admin Center Buka Jalan. Atur kata sandi, lalu aktifkan verifikasi dua langkah (aplikasi authenticator) saat pertama masuk.',
             'Atur kata sandi staf',

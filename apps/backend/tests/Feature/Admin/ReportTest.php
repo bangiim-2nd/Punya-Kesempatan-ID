@@ -48,7 +48,9 @@ function krAttendee(Lab $lab, ?string $attendance = 'attended', ?User $user = nu
     $reg = Registration::query()->forceCreate(['user_id' => $user->id, 'program_id' => $lab->program_id, 'lab_id' => $lab->id, 'status' => 'confirmed', 'confirmed_at' => now()]);
     if ($attendance !== null) {
         DB::table('attendance')->insert(['id' => strtolower((string) Str::ulid()), 'registration_id' => $reg->id, 'session_key' => 'online-lab',
-            'status' => $attendance, 'recorded_at' => krWib('2026-12-19 12:00')]);
+            'status' => $attendance, 'recorded_at' => krWib('2026-12-19 12:00'),
+            'first_attended_at' => in_array($attendance, ['attended', 'completed'], true) ? krWib('2026-12-19 12:00') : null,
+            'completed_at' => $attendance === 'completed' ? krWib('2026-12-19 12:00') : null]);
     }
 
     return Passport::query()->create(['registration_id' => $reg->id, 'status' => 'active']);

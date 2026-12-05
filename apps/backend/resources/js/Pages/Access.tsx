@@ -11,6 +11,7 @@ type Props = {
     roles: string[];
     auditFilter: string | null;
     audit: AuditRow[];
+    breakGlassReasons: Record<string, string>;
 };
 
 const SCOPES: Record<string, string[]> = {
@@ -23,10 +24,10 @@ const SCOPES: Record<string, string[]> = {
 };
 
 /** Access & Privacy (§14) — super admin. Semua perubahan diaudit; reset MFA butuh kode MFA Anda. */
-export default function Access({ assignments, programs, roles, auditFilter, audit }: Props) {
+export default function Access({ assignments, programs, roles, auditFilter, audit, breakGlassReasons }: Props) {
     return (
         <AdminLayout title="Akses & Privasi">
-            <AssignForm programs={programs} roles={roles} />
+            <AssignForm programs={programs} roles={roles} breakGlassReasons={breakGlassReasons} />
             <Card title={`Role staf (${assignments.length})`}>
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
@@ -82,7 +83,7 @@ export default function Access({ assignments, programs, roles, auditFilter, audi
 }
 
 function AssignmentRow({ a }: { a: Assignment }) {
-    const [resetting, setResetting] = useState(false);
+    const [mode, setMode] = useState<'idle' | 'revoke' | 'reset'>('idle');
     const form = useForm({ code: '' });
 
     return (
@@ -97,29 +98,28 @@ function AssignmentRow({ a }: { a: Assignment }) {
             <td className="py-2 pr-3">{a.mfa ? 'Aktif' : 'Belum'}</td>
             <td className="grid gap-2 py-2">
                 <div className="flex flex-wrap gap-2">
-                    <button
-                        type="button"
-                        className={secondaryButton}
-                        onClick={() => {
-                            if (window.confirm(`Cabut role ${a.role} dari ${a.name}?`)) router.delete(`/admin/akses/role/${a.id}`, { preserveScroll: true });
-                        }}
-                    >
+                    <button type="button" className={secondaryButton} onClick={() => setMode(mode === 'revoke' ? 'idle' : 'revoke')}>
                         Cabut
                     </button>
                     {a.mfa ? (
-                        <button type="button" className={secondaryButton} onClick={() => setResetting((v) => !v)}>
+                        <button type="button" className={secondaryButton} onClick={() => setMode(mode === 'reset' ? 'idle' : 'reset')}>
                             Reset MFA
                         </button>
                     ) : null}
                 </div>
-                {resetting ? (
+                {mode !== 'idle' ? (
                     <form
                         className="flex flex-wrap items-end gap-2"
                         onSubmit={(e) => {
                             e.preventDefault();
-                            form.post(`/admin/akses/mfa-reset/${a.user_id}`, { preserveScroll: true, onSuccess: () => setResetting(false) });
+                            const opts = { preserveScroll: true, onSuccess: () => setMode('idle') };
+                            if (mode === 'revoke') form.delete(`/admin/akses/role/${a.id}`, opts);
+                            else form.post(`/admin/akses/mfa-reset/${a.user_id}`, opts);
                         }}
                     >
+                        <p className="w-full text-xs text-muted">
+                            {mode === 'revoke' ? `Cabut role ${a.role} dari ${a.name}.` : `Reset MFA ${a.name}: sandi dikosongkan dan undangan baru dikirim.`}
+                        </p>
                         <Field
                             id={`code-${a.id}`}
                             label="Kode MFA Anda"
@@ -130,7 +130,7 @@ function AssignmentRow({ a }: { a: Assignment }) {
                             error={form.errors.code}
                         />
                         <button type="submit" className={primaryButton} disabled={form.processing}>
-                            Konfirmasi reset
+                            {mode === 'revoke' ? 'Konfirmasi cabut' : 'Konfirmasi reset'}
                         </button>
                     </form>
                 ) : null}
@@ -139,8 +139,8 @@ function AssignmentRow({ a }: { a: Assignment }) {
     );
 }
 
-function AssignForm({ programs, roles }: { programs: Props['programs']; roles: string[] }) {
-    const form = useForm({ email: '', name: '', role: roles[0], scope_type: SCOPES[roles[0]][0], scope_id: '' });
+function AssignForm({ programs, roles, breakGlassReasons }: { programs: Props['programs']; roles: string[]; breakGlassReasons: Record<string, string> }) {
+    const form = useForm({ email: '', name: '', role: roles[0], scope_type: SCOPES[roles[0]][0], scope_id: '', code: '', break_glass_reason: '' });
     const scopes = SCOPES[form.data.role] ?? ['global'];
     const options =
         form.data.scope_type === 'program'
@@ -153,7 +153,7 @@ function AssignForm({ programs, roles }: { programs: Props['programs']; roles: s
                 className="grid gap-3 md:grid-cols-2"
                 onSubmit={(e) => {
                     e.preventDefault();
-                    form.transform((d) => ({ ...d, scope_id: d.scope_type === 'global' ? null : d.scope_id || null }));
+                    form.transform((d) => ({ ...d, scope_id: d.scope_type === 'global' ? null : d.scope_id || null, break_glass_reason: d.break_glass_reason || null }));
                     form.post('/admin/akses/role', { preserveScroll: true, onSuccess: () => form.reset() });
                 }}
             >
@@ -205,6 +205,35 @@ function AssignForm({ programs, roles }: { programs: Props['programs']; roles: s
                         {form.errors.scope_id ? <small className="text-xs font-semibold text-[#b42318]">{form.errors.scope_id}</small> : null}
                     </div>
                 ) : null}
+                <div className="grid gap-1.5">
+                    <label htmlFor="break_glass_reason" className="text-[13px] font-bold">
+                        Alasan break-glass (wajib bila memberi akses data peserta ke diri sendiri)
+                    </label>
+                    <select
+                        id="break_glass_reason"
+                        className={selectClass}
+                        value={form.data.break_glass_reason}
+                        onChange={(e) => form.setData('break_glass_reason', e.target.value)}
+                    >
+                        <option value="">Tidak berlaku</option>
+                        {Object.entries(breakGlassReasons).map(([k, v]) => (
+                            <option key={k} value={k}>
+                                {v}
+                            </option>
+                        ))}
+                    </select>
+                    {form.errors.break_glass_reason ? <small className="text-xs font-semibold text-[#b42318]">{form.errors.break_glass_reason}</small> : null}
+                </div>
+                <Field
+                    id="assign-code"
+                    label="Kode MFA Anda"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    required
+                    value={form.data.code}
+                    onChange={(e) => form.setData('code', e.target.value)}
+                    error={form.errors.code}
+                />
                 <div className="md:col-span-2">
                     <button type="submit" className={primaryButton} disabled={form.processing}>
                         Beri role

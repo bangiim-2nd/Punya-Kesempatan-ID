@@ -22,6 +22,8 @@ $safe = [
     'session.encrypt' => true,
     'bukajalan.bff_service_secret' => str_repeat('s', 40),
     'bukajalan.portal_url' => 'https://punyakesempatan.id',
+    'app.url' => 'https://admin.punyakesempatan.id',
+    'session.driver' => 'database',
 ];
 
 it('menerima konfigurasi production yang aman', function () use ($safe) {
@@ -42,6 +44,8 @@ it('menolak konfigurasi berbahaya', function (array $override) use ($safe) {
     'secret CI publik' => [['bukajalan.bff_service_secret' => 'ci-bff-secret-0123456789abcdef0123456789']],
     'secret pendek' => [['bukajalan.bff_service_secret' => 'pendek']],
     'portal http' => [['bukajalan.portal_url' => 'http://localhost:3000']],
+    'APP_URL http (link undangan staf)' => [['app.url' => 'http://admin.punyakesempatan.id']],
+    'session driver bukan database' => [['session.driver' => 'file']],
 ])->throws(RuntimeException::class, 'Konfigurasi deployment tidak aman');
 
 it('memeriksa nama environment tak terduga, bukan hanya production/staging', function (string $env) use ($safe) {

@@ -66,12 +66,21 @@ return [
         'checkpoint_days' => [7, 30, 90],
     ],
 
+    /* Admin Center (ADR-014/016). */
+    'admin' => [
+        // Sesi staf absolut (selain idle SESSION_LIFETIME): login + MFA ulang setelah 8 jam.
+        'absolute_session_minutes' => (int) env('BJ_ADMIN_ABSOLUTE_SESSION_MINUTES', 480),
+        // Lockout progresif MFA: kegagalan per akun per 24 jam sebelum dikunci (butuh reset super admin).
+        'mfa_daily_failure_limit' => 15,
+    ],
+
     /*
      * Laporan KPI/VOP (§15, ADR-015). Ambang publikasi & definisi milestone = TBD;
      * nilai default di bawah adalah asumsi pilot yang dapat diubah tanpa deploy kode.
      */
     'reporting' => [
-        'min_cell' => (int) env('BJ_REPORT_MIN_CELL', 5),      // sel 1..min_cell-1 disembunyikan
+        // Sel 1..min_cell-1 disembunyikan. Tidak dapat diturunkan di bawah 5 lewat env (review privacy N1).
+        'min_cell' => max(5, (int) env('BJ_REPORT_MIN_CELL', 5)),
         'first_step_days' => 7,
         'vop_window_days' => (int) env('BJ_VOP_WINDOW_DAYS', 30),
         // Target ilustratif D2 hlm. 5 — bukan hasil aktual.

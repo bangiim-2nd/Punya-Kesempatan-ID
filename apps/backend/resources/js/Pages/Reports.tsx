@@ -9,13 +9,14 @@ type Props = {
     report: { cutoff: string; denominator: number | null; programs_without_date: number; min_cell: number; rows: Row[] };
     config: { min_cell: number; vop_window_days: number; first_step_days: number };
     has_demo: boolean;
+    monthly_cutoff: boolean;
 };
 
 /**
  * Laporan KPI pilot & VOP (§15). Hanya agregat. Sel di bawah ambang publikasi ditampilkan
  * sebagai "<n" — tidak ada drill-down per orang atau kelompok kecil.
  */
-export default function Reports({ programs, filters, report, config, has_demo }: Props) {
+export default function Reports({ programs, filters, report, config, has_demo, monthly_cutoff }: Props) {
     const hidden = `<${report.min_cell}`;
 
     function apply(next: Partial<Props['filters']>) {
@@ -60,6 +61,9 @@ export default function Reports({ programs, filters, report, config, has_demo }:
                 </div>
             </Card>
 
+            {monthly_cutoff ? (
+                <Alert tone="info">Untuk akses agregat, cut-off dibulatkan ke akhir bulan yang sudah lewat agar perubahan harian tidak dapat mengidentifikasi individu.</Alert>
+            ) : null}
             {has_demo ? <Alert tone="info">Data mencakup program berlabel demo — jangan dilaporkan sebagai hasil pilot resmi.</Alert> : null}
             {report.programs_without_date > 0 ? (
                 <Alert tone="info">{report.programs_without_date} program belum punya tanggal kegiatan, sehingga indikator D+7 dan D+30 untuk program itu belum dihitung.</Alert>

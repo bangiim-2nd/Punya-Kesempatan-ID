@@ -58,7 +58,7 @@ final class KpiReport
             'attended' => $ids($attended()),
             'assessed' => $ids($attended()
                 ->whereExists(fn ($q) => $q->from('assessments as s')->whereColumn('s.registration_id', 'r.id')->where('s.submitted_at', '<=', $cutoff))),
-            'completed' => $ids($attended()->where('a.status', 'completed')),
+            'completed' => $ids($attended()->where('a.status', 'completed')->where('a.completed_at', '<=', $cutoff)),
             'action_plan' => $ids($attended()
                 ->whereExists(fn ($q) => $q->from('action_plans as ap')->join('passports as p', 'p.id', '=', 'ap.passport_id')
                     ->whereColumn('p.registration_id', 'r.id')->where('ap.created_at', '<=', $cutoff))),
@@ -106,7 +106,7 @@ final class KpiReport
             ->join('attendance as a', 'a.registration_id', '=', 'r.id')
             ->where('r.program_id', $programId)
             ->whereIn('a.status', ['attended', 'completed'])
-            ->where('a.recorded_at', '<=', $cutoff);
+            ->where('a.first_attended_at', '<=', $cutoff); // waktu kejadian, tidak pernah ditimpa
     }
 
     /** Laporan memiliki verifikasi "verified" ≤ cut-off tanpa "revoked" sesudahnya ≤ cut-off (append-only). */
