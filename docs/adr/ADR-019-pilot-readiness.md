@@ -49,3 +49,32 @@
 - Kebijakan retensi menyeluruh (TBD §20): kapan data peserta tidak aktif dianonimkan otomatis.
 - Teks final notice privasi tentang hak penghapusan dan jeda backup.
 - Isi pertanyaan Check-In final setelah uji dengan 10–15 penguji (D2: Prototype Testing 15–18 Des).
+
+## Tindak lanjut review E08 (bj-qa & bj-privacy-guard)
+- **Snapshot Check-In stabil dan tahan differencing:**
+  - jawaban dicatat sebagai revisi **append-only** (`assessment_revisions`), dan snapshot memakai revisi terakhir ≤ cut-off;
+  - cut-off snapshot selalu **akhir bulan yang sudah lewat** untuk semua peran, karena jawaban per kategori adalah atribut pribadi, termasuk terhadap PM yang mengenal peserta;
+  - snapshot disembunyikan bila responden baru sejak bulan sebelumnya berjumlah 1..min−1;
+  - agregat beberapa program disembunyikan bila **ada** program kecil. Aturan ini juga berlaku untuk KPI.
+  - Definisi responden: semua pengirim Check-In terdaftar, bukan hanya yang hadir. KPI "Asesmen terisi" tetap berbasis kohort hadir.
+- **Cakupan consent:** Check-In dan snapshot dipakai untuk menyiapkan dan mengevaluasi layanan (dasar: consent `service`). Consent `research_aggregate` diperlukan untuk riset atau publikasi di luar layanan. Teks halaman Check-In menyatakan pembedaan ini, dan notice privasi final harus memuatnya.
+- **Promosi waitlist:** satu aturan di `PromoteWaitlist`, yaitu hanya program `published` yang kegiatannya belum dimulai. Anonimisasi juga menghormati `BJ_REG_AUTO_PROMOTE`.
+- **Anonimisasi (secara tepat: pseudonimisasi, karena catatan kegiatan tetap tertaut ke id internal):**
+  - prosesnya atomik di bawah lock per pengguna, dan permintaan ditandai `completed` dalam transaksi yang sama;
+  - catatan bebas petugas di `verifications.reason` dibuang (hanya label terstruktur yang tersisa);
+  - `january_step` dihapus dari semua versi dan riwayat revisi;
+  - MFA bekas staf dihapus;
+  - **ledger** di luar DB dan `php artisan privacy:reapply` dipakai setelah restore.
+  - UI memakai istilah "dipisahkan dari identitas" dan menyebut jeda backup 14 hari.
+  - Super admin tidak lagi melihat nama/email pemohon, hanya id permintaan, umur, dan jumlah pendaftaran aktif.
+- **Token berhenti langganan:**
+  - diikat ke consent `follow_up` yang aktif (`<consent_id>.<hmac>`), sehingga opt-in ulang membatalkan token di email lama dan id akun tidak muncul di email;
+  - halaman manusia memakai fragment `#t=`, sedangkan one-click tetap memakai URL lengkap (RFC 8058).
+- **Lain-lain:**
+  - hambatan peserta disembunyikan di Tindak lanjut bila opt-out atau tanpa consent kontak, dan PIC hanya untuk checkpoint terjadwal;
+  - CSV aman dari formula injection di semua kolom teks;
+  - ekspor registrasi tidak lagi dipotong 500 baris;
+  - deskripsi agenda maksimal 240 karakter;
+  - kiriman Check-In pertama yang serentak terserialisasi;
+  - `loadtest:prepare` hanya untuk program demo;
+  - blok penyelenggara memuat pernyataan netralitas di semua halaman, termasuk halaman pribadi.

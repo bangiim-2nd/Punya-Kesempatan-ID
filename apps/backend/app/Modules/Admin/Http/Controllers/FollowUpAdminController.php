@@ -73,7 +73,9 @@ class FollowUpAdminController extends Controller
                 'checkpoint' => (int) $r->checkpoint_days,
                 'due_at' => CarbonImmutable::parse($r->due_at, 'UTC')->toIso8601ZuluString(),
                 'status' => $r->status === 'scheduled' && CarbonImmutable::parse($r->due_at, 'UTC')->isPast() ? 'overdue' : $r->status,
-                'plan' => $r->version ? ['version' => (int) $r->version, 'progress_status' => $r->progress_status, 'barrier' => $r->barrier] : null,
+                // Hambatan (teks bebas) hanya untuk peserta yang masih bersedia ditindaklanjuti (data minimal).
+                'plan' => $r->version ? ['version' => (int) $r->version, 'progress_status' => $r->progress_status,
+                    'barrier' => $r->status !== 'opted_out' && $consented->has($r->user_id) ? $r->barrier : null] : null,
                 'contact_consent' => $consented->has($r->user_id),
                 'pic' => $r->pic,
                 'pic_id' => $r->assigned_to,
@@ -87,6 +89,9 @@ class FollowUpAdminController extends Controller
         $data = $request->validate(['assigned_to' => ['nullable', 'string', 'size:26']]);
 
         $followUp = FollowUp::query()->findOrFail($id);
+        if ($followUp->status !== 'scheduled' || DB::table('passports')->where('id', $followUp->passport_id)->value('status') !== 'active') {
+            return back()->withErrors(['action' => 'PIC hanya untuk checkpoint yang masih terjadwal.']);
+        }
         $lab = Lab::query()->findOrFail(DB::table('passports')->join('registrations', 'registrations.id', '=', 'passports.registration_id')
             ->where('passports.id', $followUp->passport_id)->value('registrations.lab_id'));
         abort_unless($staff->hasRoleForLab('follow_up_officer', $lab), 404);

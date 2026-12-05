@@ -76,7 +76,13 @@ return [
         'keep_days' => (int) env('BJ_BACKUP_KEEP_DAYS', 14),
         'mysqldump_path' => env('BJ_MYSQLDUMP_PATH') ?: 'mysqldump',
         'mysql_path' => env('BJ_MYSQL_PATH') ?: 'mysql',
+        // Akun MySQL khusus backup/restore (hak CREATE/DROP untuk uji restore); kosong = akun aplikasi.
+        'db_username' => env('BJ_BACKUP_DB_USERNAME'),
+        'db_password' => env('BJ_BACKUP_DB_PASSWORD'),
     ],
+
+    /* Ledger hak subjek data di luar DB (anonimisasi & penarikan consent) — ADR-019, runbook backup §4. */
+    'privacy_ledger_path' => env('BJ_PRIVACY_LEDGER_PATH') ?: storage_path('app/private/privacy-ledger.jsonl'),
 
     /* HSTS untuk Admin Center (portal: BJ_HSTS di apps/web). Aktifkan setelah domain & TLS final (§16, ADR-017). */
     'hsts' => (bool) env('BJ_HSTS', false),

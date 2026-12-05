@@ -62,7 +62,7 @@ class AgendaAdminController extends Controller
     {
         $data = $request->validate([
             'title' => ['required', 'string', 'max:160'],
-            'description' => ['nullable', 'string', 'max:500'],
+            'description' => ['nullable', 'string', 'max:240'],
             'starts_at' => ['nullable', 'date_format:Y-m-d\TH:i'],
             'duration_minutes' => ['nullable', 'integer', 'min:1', 'max:480'],
             'confirmation_status' => ['required', Rule::in(['tentative', 'confirmed'])],

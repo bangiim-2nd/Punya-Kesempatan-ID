@@ -91,7 +91,8 @@ export function DeletionRequestForm({ status }: { status: { status: "pending" | 
     <div className="grid gap-2" aria-busy={busy}>
       <p className="text-sm text-muted">
         Kami akan menghapus nama, email, rencana, dan catatanmu, mencabut semua persetujuan, serta membatalkan pendaftaran yang masih
-        aktif. Data jumlah (tanpa identitas) tetap dipakai untuk laporan agregat. Proses ini tidak dapat dibatalkan.
+        aktif. Catatan kegiatan yang tersisa (mis. kehadiran) dipisahkan dari identitasmu dan hanya dipakai untuk laporan agregat.
+        Salinan di cadangan sistem ikut terhapus setelah masa simpan cadangan (14 hari). Proses ini tidak dapat dibatalkan.
       </p>
       {status?.status === "rejected" ? <Alert tone="info">Permintaan sebelumnya tidak dapat diproses. Kamu bisa mengajukan lagi atau hubungi tim.</Alert> : null}
       {error ? <Alert tone="error">{error}</Alert> : null}

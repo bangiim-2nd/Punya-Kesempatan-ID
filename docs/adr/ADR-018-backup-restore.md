@@ -25,3 +25,14 @@
 ## Pertanyaan terbuka
 - Tujuan penyimpanan off-host dan masa simpan backup (mengikuti kebijakan retensi TBD).
 - Prosedur rotasi `BJ_BACKUP_KEY`: backup lama tetap butuh kunci lama selama masa retensinya.
+
+## Tindak lanjut review E08 (bj-qa & bj-privacy-guard)
+- **Streaming:** stdout `mysqldump` langsung dikompres dan dienkripsi, dan restore mendekripsi langsung ke stdin `mysql`. **Tidak ada dump plaintext di disk.** Satu-satunya berkas sementara adalah kredensial MySQL (umask 0077, dihapus segera).
+- **Kunci divalidasi sebelum dump.** Berkas ditulis sebagai `.partial` lalu di-rename; bila gagal, berkas parsial dihapus. Sisa berkas sementara/parsial yang lebih tua dari 60 menit disapu di awal backup.
+- **Verifikasi:** jumlah baris diambil sebelum dump dan hanya untuk tabel domain. Tabel volatil (sesi, cache, antrean, audit, outbox, token, idempotency) tidak dibandingkan, sehingga tidak ada alarm palsu mingguan.
+- **Guard restore:**
+  - nama target divalidasi **sebelum** DDL apa pun;
+  - perbandingan dengan DB utama **tidak peka huruf besar-kecil** (MySQL Windows/macOS);
+  - target yang sudah berisi tabel ditolak kecuali `--force`.
+- **Akun MySQL khusus backup** bersifat opsional (`BJ_BACKUP_DB_USERNAME`/`PASSWORD`) untuk hak CREATE/DROP uji restore. Akun aplikasi tetap berhak minimum.
+- **Restore menghidupkan kembali data yang sudah dihapus:** diatasi dengan ledger privasi di luar DB dan langkah wajib `php artisan privacy:reapply` setelah restore (runbook §4, ADR-019).

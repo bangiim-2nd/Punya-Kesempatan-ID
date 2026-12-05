@@ -20,7 +20,7 @@ beforeEach(function () {
     $this->withoutVite();
     $this->seed(BukaJalanSeeder::class);
     $productId = Product::query()->value('id');
-    $this->program = Program::query()->create(['product_id' => $productId, 'slug' => '00', 'title' => 'BJ 00', 'status' => 'published', 'starts_at' => now()->subHour()]);
+    $this->program = Program::query()->create(['product_id' => $productId, 'slug' => '00', 'title' => 'BJ 00', 'status' => 'published', 'starts_at' => now()->addMinutes(30)]);
     $this->lab = Lab::query()->create(['program_id' => $this->program->id, 'code' => 'career', 'title' => 'Career', 'capacity' => 1, 'status' => 'open']);
     $other = Program::query()->create(['product_id' => $productId, 'slug' => '01', 'title' => 'BJ 01', 'status' => 'published']);
     $this->otherLab = Lab::query()->create(['program_id' => $other->id, 'code' => 'career', 'title' => 'Career 01', 'capacity' => 1, 'status' => 'open']);

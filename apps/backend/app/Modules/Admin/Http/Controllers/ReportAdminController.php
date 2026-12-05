@@ -108,19 +108,36 @@ class ReportAdminController extends Controller
         return [$programs, $selected, $cutoff, ! $operational];
     }
 
+    /** Akhir bulan (WIB) yang sudah lewat dari suatu titik waktu. */
+    private static function monthEnd(CarbonImmutable $at): CarbonImmutable
+    {
+        $wib = $at->setTimezone('Asia/Jakarta');
+        $end = $wib->endOfMonth();
+
+        return ($end->greaterThan(CarbonImmutable::now()) ? $wib->startOfMonth()->subSecond() : $end)->utc();
+    }
+
     /**
      * Opportunity Snapshot ter-supresi: responden < min → seluruh snapshot disembunyikan;
      * sel 1..min-1 disembunyikan; untuk pilihan tunggal, bila hanya satu sel kecil maka sel
      * terkecil berikutnya ikut disembunyikan (total − sisa tidak dapat membukanya); agregat
-     * beberapa program disembunyikan bila tepat satu program memiliki responden kecil.
+     * beberapa program disembunyikan bila ADA program dengan responden kecil.
      */
     private function snapshot(KpiReport $report, Collection $selected, CarbonImmutable $cutoff): array
     {
-        $raw = $report->snapshot($selected, $cutoff);
+        // Jawaban per kategori = atribut pribadi → cut-off snapshot SELALU akhir bulan yang sudah
+        // lewat untuk semua peran (termasuk PM yang mengenal peserta), dan snapshot disembunyikan
+        // bila responden baru sejak snapshot bulan sebelumnya 1..min-1 (anti-differencing, E08 M1).
+        $snapCutoff = self::monthEnd($cutoff);
+        $previous = self::monthEnd($snapCutoff->setTimezone('Asia/Jakarta')->startOfMonth()->subSecond()->utc());
+        $raw = $report->snapshot($selected, $snapCutoff);
+        $before = $report->snapshot($selected, $previous)['respondents'];
         $min = (int) config('bukajalan.reporting.min_cell');
         $small = fn (int $n): bool => $n > 0 && $n < $min;
+        $delta = $raw['respondents'] - $before;
         $hiddenAll = $raw['respondents'] < $min
-            || ($selected->count() > 1 && collect($raw['per_program'])->filter($small)->count() === 1);
+            || ($delta > 0 && $delta < $min)
+            || ($selected->count() > 1 && collect($raw['per_program'])->contains($small));
 
         $questions = [];
         foreach (CheckInSchema::aggregatable() as $key => $q) {
@@ -146,6 +163,7 @@ class ReportAdminController extends Controller
 
         return [
             'version' => CheckInSchema::VERSION,
+            'cutoff' => $snapCutoff->toIso8601ZuluString(),
             'respondents' => $hiddenAll ? null : $raw['respondents'],
             'questions' => $questions,
         ];
@@ -155,7 +173,7 @@ class ReportAdminController extends Controller
      * Ambang publikasi (§15, review privacy E07 M2):
      * - primer: nilai 1..min-1 disembunyikan;
      * - komplementer: bila (hadir − nilai) atau (langkah pertama − terverifikasi) berada di 1..min-1;
-     * - lintas program: pada agregat beberapa program, metrik disembunyikan bila tepat satu program
+     * - lintas program: pada agregat beberapa program, metrik disembunyikan bila ada program
      *   memiliki sel kecil (selisih "semua" − program lain akan membukanya).
      * Persen hanya bila pembilang & denominator lolos.
      */
@@ -172,7 +190,7 @@ class ReportAdminController extends Controller
             $hidden = $small($v)
                 || ($key !== 'attended' && $small($raw['attended'] - $v))
                 || ($key === 'first_step_verified' && $small($raw['first_step'] - $v))
-                || $perProgram->filter(fn ($m) => $small($m[$key]))->count() === 1;
+                || $perProgram->contains(fn ($m) => $small($m[$key]));
 
             return $hidden ? null : $v;
         };

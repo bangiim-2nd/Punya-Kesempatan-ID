@@ -33,6 +33,7 @@
         <env name="BFF_SERVICE_SECRET" value="test-bff-secret-0123456789abcdef0123"/>
         <env name="BJ_PORTAL_URL" value="https://portal.test"/>
         <env name="BJ_LOGIN_METHOD" value="email_link"/>
+        <env name="BJ_PRIVACY_LEDGER_PATH" value="storage/framework/testing/privacy-ledger.jsonl"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>

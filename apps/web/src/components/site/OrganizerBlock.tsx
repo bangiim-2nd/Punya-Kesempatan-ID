@@ -22,6 +22,10 @@ export function OrganizerBlock() {
               className="h-auto w-[240px] sm:w-[300px]"
             />
           </a>
+          {/* AC16/ADR-008: identitas penyelenggara tampil juga di halaman pribadi → pernyataan netralitas menyertainya. */}
+          <p className="max-w-md text-xs text-muted">
+            Layanan terbuka tanpa syarat keanggotaan atau dukungan politik. Data layanan tidak dibagikan untuk kegiatan politik.
+          </p>
         </div>
         {organizer.socials.length > 0 ? (
           <nav aria-label="Media sosial penyelenggara" className="grid content-start gap-4">

@@ -231,7 +231,7 @@ function AgendaForm({ programId, item, onDone }: { programId: string; item: Agen
                     <option value="confirmed">Terkonfirmasi</option>
                 </select>
             </div>
-            <Field id={`${prefix}-desc`} label="Deskripsi (opsional)" maxLength={500} value={form.data.description} onChange={(e) => form.setData('description', e.target.value)} error={form.errors.description} />
+            <Field id={`${prefix}-desc`} label="Deskripsi (opsional)" maxLength={240} value={form.data.description} onChange={(e) => form.setData('description', e.target.value)} error={form.errors.description} />
             <Field id={`${prefix}-order`} label="Urutan" type="number" min={0} max={999} value={form.data.sort_order} onChange={(e) => form.setData('sort_order', e.target.value)} error={form.errors.sort_order} />
             <div className="flex gap-2 md:col-span-2">
                 <button type="submit" className={primaryButton} disabled={form.processing}>

@@ -6,6 +6,7 @@ use App\Modules\Catalog\Models\Lab;
 use App\Modules\Catalog\Models\Program;
 use App\Modules\FollowUp\Actions\ScheduleFollowUps;
 use App\Modules\FollowUp\Actions\SendFollowUpReminders;
+use App\Modules\Identity\Actions\AnonymizeUser;
 use App\Modules\Identity\Models\RoleAssignment;
 use App\Modules\Identity\Models\StaffMfa;
 use App\Modules\Identity\Services\SessionManager;
@@ -14,6 +15,8 @@ use App\Modules\Passport\Models\Passport;
 use App\Modules\Registration\Actions\ExpirePendingRegistrations;
 use App\Modules\Registration\Models\Registration;
 use App\Support\Backup\BackupService;
+use App\Support\Privacy\PrivacyLedger;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -201,13 +204,29 @@ Artisan::command('backup:restore {file} {--database= : database target (default:
     }
 
     $target = $this->option('into-primary') ? $primary : ($this->option('database') ?: substr($primary, 0, 50).'_restore');
-    if ($target === $primary && ! ($this->option('into-primary') && $this->option('force'))) {
+    try {
+        BackupService::assertDatabaseName($target); // validasi SEBELUM perintah DDL apa pun
+    } catch (RuntimeException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+
+    // Bandingkan tanpa peka huruf (MySQL Windows/macOS: lower_case_table_names ≠ 0) — E08 M4.
+    $isPrimary = strcasecmp($target, $primary) === 0;
+    if ($isPrimary && ! ($this->option('into-primary') && $this->option('force'))) {
         $this->error('Memulihkan ke database utama butuh --into-primary --force (aktifkan maintenance mode dulu; lihat runbook).');
 
         return 1;
     }
 
-    if ($target !== $primary) {
+    if (! $isPrimary) {
+        $tables = (int) DB::selectOne('SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?', [$target])->n;
+        if ($tables > 0 && ! $this->option('force')) {
+            $this->error("Database `{$target}` sudah berisi tabel. Pilih nama lain atau tambahkan --force bila memang ingin menimpanya.");
+
+            return 1;
+        }
         DB::statement("CREATE DATABASE IF NOT EXISTS `{$target}` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci");
     }
     $backups->restore($path, $target);
@@ -236,7 +255,13 @@ Artisan::command('loadtest:prepare {count=100} {--output=} {--revoke}', function
         return 0;
     }
 
-    $program = Program::query()->where('slug', '00')->firstOrFail();
+    // Hanya program BERLABEL DEMO — tidak pernah menyuntik registrasi ke program resmi (E08 m8).
+    $program = Program::query()->where('slug', '00')->where('is_demo', true)->first();
+    if ($program === null) {
+        $this->error('Program demo 00 tidak ditemukan (loadtest hanya untuk program berlabel demo).');
+
+        return 1;
+    }
     $lab = Lab::query()->where('program_id', $program->id)->orderBy('sort_order')->firstOrFail();
     $output = $this->option('output') ?: storage_path('app/private/loadtest-sessions.csv');
     $rows = ['token,passport_id'];
@@ -257,9 +282,39 @@ Artisan::command('loadtest:prepare {count=100} {--output=} {--revoke}', function
     }
 
     File::ensureDirectoryExists(dirname($output), 0700);
-    File::put($output, implode("\n", $rows)."\n");
-    @chmod($output, 0600);
+    $old = umask(0077); // token sesi = rahasia: tidak ada jendela waktu dengan izin longgar
+    try {
+        File::put($output, implode("\n", $rows)."\n");
+    } finally {
+        umask($old);
+    }
     $this->info('Sesi load test: '.(count($rows) - 1)." → {$output} (rahasia; hapus setelah uji & jalankan --revoke).");
 
     return 0;
 })->purpose('Load test: siapkan peserta fiktif + sesi BFF (local/staging saja)');
+
+/*
+| Setelah memulihkan DB dari backup (runbook backup-restore §4): terapkan ulang anonimisasi &
+| penarikan consent yang terjadi SETELAH backup dibuat, dari ledger di luar DB (ADR-019).
+*/
+Artisan::command('privacy:reapply', function (AnonymizeUser $anonymize) {
+    $anonymized = 0;
+    $withdrawn = 0;
+    foreach (PrivacyLedger::entries() as $entry) {
+        $user = User::query()->find($entry['user_id']);
+        if ($user === null) {
+            continue;
+        }
+        if ($entry['type'] === 'anonymized' && $user->status !== 'deleted') {
+            $anonymize(null, $user);
+            $anonymized++;
+        }
+        if ($entry['type'] === 'consent_withdrawn' && isset($entry['purpose'])) {
+            // Hanya consent yang diberikan SEBELUM penarikan tercatat (opt-in ulang sesudahnya dihormati).
+            $withdrawn += DB::table('consents')->where('user_id', $user->id)->where('purpose', $entry['purpose'])
+                ->whereNull('withdrawn_at')->where('granted_at', '<=', CarbonImmutable::parse($entry['at']))
+                ->update(['withdrawn_at' => now()]);
+        }
+    }
+    $this->info("Diterapkan ulang dari ledger: {$anonymized} anonimisasi, {$withdrawn} consent ditarik.");
+})->purpose('Terapkan ulang anonimisasi & penarikan consent dari ledger setelah restore backup');

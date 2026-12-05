@@ -39,3 +39,7 @@ Tidak berubah dan sudah diuji:
 ## Konsekuensi
 - `'unsafe-inline'` pada skrip portal adalah risiko yang diterima dan didokumentasikan. Gate rilis: tidak boleh ada skrip pihak ketiga yang ditambahkan tanpa ADR baru.
 - HSTS harus dinyalakan sebagai langkah terpisah di runbook go-live (lihat `docs/runbooks/`).
+
+## Tindak lanjut review E08
+- **CSP nonce untuk route privat** (paspor, konfirmasi, `/masuk`): route-route ini sudah dinamis (`connection()`), sehingga nonce per-request layak dipasang lewat middleware tanpa memengaruhi shell publik statis. Dijadwalkan sebelum go-live; **tinjau ulang paling lambat 2027-01-15**.
+- Header `List-Unsubscribe` dan `List-Unsubscribe-Post` harus ikut ditandatangani DKIM oleh penyedia email (cek saat konfigurasi SMTP production).

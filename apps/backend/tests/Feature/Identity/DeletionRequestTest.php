@@ -73,7 +73,8 @@ it('super admin menganonimkan dengan step-up MFA: identitas & teks bebas hilang,
     $requestId = DB::table('deletion_requests')->value('id');
     [$admin, $code] = drAdmin();
 
-    $this->get('/admin/akses')->assertOk()->assertInertia(fn ($p) => $p->where('deletions.0.email', 'a***@example.test'));
+    $res = $this->get('/admin/akses')->assertOk()->assertInertia(fn ($p) => $p->where('deletions.0.active_registrations', 1)->missing('deletions.0.email'));
+    expect($res->getContent())->not->toContain('Ani Rahasia')->not->toContain('ani.rahasia'); // identitas pemohon tidak ditampilkan
     $this->post("/admin/akses/penghapusan/{$requestId}/proses", ['code' => '000000'])->assertSessionHasErrors('code');
     expect($this->user->fresh()->name)->toBe('Ani Rahasia');
 

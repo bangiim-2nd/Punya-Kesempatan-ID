@@ -108,11 +108,15 @@ final class KpiReport
         $perProgram = [];
 
         foreach ($programs as $program) {
+            // Revisi terakhir per asesmen pada/ sebelum cut-off (append-only) → angka lampau stabil.
+            $latest = DB::table('assessment_revisions')->where('revised_at', '<=', $cutoff)
+                ->select('assessment_id', DB::raw('MAX(revised_at) as at'))->groupBy('assessment_id');
             $rows = DB::table('assessments as s')->join('registrations as r', 'r.id', '=', 's.registration_id')
+                ->joinSub($latest, 'lr', 'lr.assessment_id', '=', 's.id')
+                ->join('assessment_revisions as ar', fn ($j) => $j->on('ar.assessment_id', '=', 's.id')->on('ar.revised_at', '=', 'lr.at'))
                 ->where('r.program_id', $program->id)
                 ->where('s.schema_version', CheckInSchema::VERSION)
-                ->where('s.submitted_at', '<=', $cutoff)
-                ->pluck('s.answers_json');
+                ->pluck('ar.answers_json');
             $perProgram[] = $rows->count();
             foreach ($rows as $json) {
                 $answers = json_decode($json, true) ?: [];

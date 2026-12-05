@@ -65,9 +65,12 @@ class AccessAdminController extends Controller
             ->orderByDesc('a.timestamp')->limit(150)
             ->get(['a.id', 'a.action', 'a.resource_type', 'a.resource_id', 'a.timestamp', 'a.safe_metadata', 'u.name as actor']);
 
-        $deletions = DB::table('deletion_requests as d')->join('users as u', 'u.id', '=', 'd.user_id')
-            ->where('d.status', 'pending')->orderBy('d.requested_at')->limit(100)
-            ->get(['d.id', 'd.requested_at', 'u.name', 'u.email']);
+        // Permintaan sudah terautentikasi sesi peserta → super admin tidak perlu melihat identitas (§9).
+        $deletions = DB::table('deletion_requests as d')->where('d.status', 'pending')->orderBy('d.requested_at')->limit(100)
+            ->get(['d.id', 'd.requested_at', 'd.user_id'])
+            ->map(fn ($d) => (object) ['id' => $d->id, 'requested_at' => $d->requested_at,
+                'active_registrations' => DB::table('registrations')->where('user_id', $d->user_id)
+                    ->whereIn('status', ['pending_verification', 'confirmed', 'waitlisted'])->count()]);
 
         $logger->record($request->user('staff')->id, 'pii.viewed', 'role_assignment', null, ['view' => 'access', 'count' => $assignments->count() + $deletions->count()]);
 
@@ -75,7 +78,7 @@ class AccessAdminController extends Controller
             'breakGlassReasons' => self::BREAK_GLASS_REASONS,
             'deletionRejectReasons' => self::DELETION_REJECT_REASONS,
             'deletions' => $deletions->map(fn ($d) => [
-                'id' => $d->id, 'name' => $d->name, 'email' => StaffScope::maskEmail($d->email),
+                'id' => $d->id, 'active_registrations' => $d->active_registrations,
                 'requested_at' => CarbonImmutable::parse($d->requested_at, 'UTC')->toIso8601ZuluString(),
             ]),
             'assignments' => $assignments->map(fn (RoleAssignment $a) => [
@@ -198,11 +201,10 @@ class AccessAdminController extends Controller
         $user = User::query()->findOrFail($req->user_id);
 
         try {
-            $anonymize($staff, $user);
+            $anonymize($staff, $user, $id); // permintaan ditandai completed dalam transaksi yang sama
         } catch (ApiException $e) {
             return back()->withErrors(['action' => $e->getMessage()]);
         }
-        DB::table('deletion_requests')->where('id', $id)->update(['status' => 'completed', 'processed_at' => now(), 'processed_by' => $staff->id]);
 
         return back()->with('success', 'Data peserta dianonimkan. Agregat laporan tetap utuh tanpa identitas.');
     }

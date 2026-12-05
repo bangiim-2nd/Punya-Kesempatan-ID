@@ -9,6 +9,9 @@ Untuk: operator/engineer on-call Buka Jalan. Target: RPO ≤ 24 jam, RTO ≤ 4 j
    - `backup:run`: harian 02:00 WIB;
    - `backup:verify`: Minggu 04:00 WIB.
 4. Atur sinkronisasi off-host untuk `BJ_BACKUP_PATH` (default `storage/app/private/backups`) ke object storage dengan versioning. Berkas sudah terenkripsi, jadi kunci **jangan** ikut disalin.
+   - Sinkronkan juga **ledger privasi** (`BJ_PRIVACY_LEDGER_PATH`) ke lokasi off-host **terpisah** dari backup DB. Ledger berisi id pengguna dan jenis tindakan, tanpa nama/email.
+   - Disarankan memakai akun MySQL khusus backup (`BJ_BACKUP_DB_USERNAME`/`BJ_BACKUP_DB_PASSWORD`) yang punya hak dump serta CREATE/DROP untuk DB uji restore. Dengan begitu akun aplikasi tetap berhak minimum.
+   - Server production: **Linux**. Berkas dibuat dengan umask 0077, dan izin 0600/0700 tidak berlaku di Windows. Backup ditulis secara streaming, sehingga tidak ada dump plaintext di disk.
 5. **Uji restore sebelum live (wajib):** `php artisan backup:verify` harus mengeluarkan "Uji restore OK". Catat durasinya di log rilis.
 
 ## 2. Pemeriksaan rutin (mingguan)
@@ -29,6 +32,7 @@ Data di DB hasil restore adalah data pribadi. Batasi aksesnya, catat alasannya d
 4. Buat salinan kondisi DB rusak bila memungkinkan, untuk forensik: `mysqldump ... > rusak.sql` (simpan terenkripsi).
 5. `php artisan backup:restore <file> --into-primary --force`
 6. `php artisan migrate --force` (bila backup berasal dari versi skema lebih lama).
+6a. **Wajib:** `php artisan privacy:reapply`. Perintah ini menerapkan ulang anonimisasi dan penarikan consent yang terjadi **setelah** backup dibuat, dari ledger di luar DB (`BJ_PRIVACY_LEDGER_PATH`). Tanpa langkah ini, data peserta yang sudah dihapus atau berhenti langganan akan hidup kembali.
 7. Verifikasi:
    - `php artisan backup:verify` (opsional);
    - login staf + MFA;

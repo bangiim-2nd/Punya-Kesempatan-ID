@@ -22,6 +22,7 @@ Backend akan **menolak boot** (fail-fast) bila konfigurasi berikut tidak terpenu
 | `BFF_SERVICE_SECRET` | ≥32 karakter acak, **sama** di portal & backend |
 | `BJ_PORTAL_URL` | `https://<domain portal>` |
 | `BJ_BACKUP_KEY` | dari `php artisan backup:key` (lihat `backup-restore.md`) |
+| `BJ_PRIVACY_LEDGER_PATH` | lokasi ledger privasi (disinkronkan off-host terpisah dari backup DB) |
 
 Portal (`apps/web`):
 - `BACKEND_INTERNAL_URL`: jaringan internal, **jangan** diekspos publik;
@@ -48,7 +49,8 @@ Lainnya:
 
 ## 3. Gate sebelum go-live (centang semua)
 - [ ] CI hijau: guardrail, Pint/Pest, audit Composer/pnpm, lint/typecheck/Vitest, build.
-- [ ] E2E lokal/staging hijau: `pnpm e2e` (journey DoD §21 + AC14).
+- [ ] E2E **lokal** hijau: `pnpm e2e` (journey DoD §21 + AC14). `e2e:prepare` sengaja ditolak di staging. Di staging cukup smoke test manual dengan akun fiktif yang dibuat lewat alur normal. **Jangan** mengubah `APP_ENV` staging menjadi `local`.
+- [ ] **Pengendali data resmi** dinyatakan di `/privasi`. Halaman kini menampilkan penyelenggara (Bidang TIL PKS). Notice wajib menyebut pengendali data, penerima (termasuk penyedia email), retensi, dan bahwa data layanan tidak masuk basis keanggotaan, CRM kampanye, atau audience iklan (ADR-008).
 - [ ] Review `bj-qa` dan `bj-privacy-guard` terbaru sudah ditindaklanjuti.
 - [ ] `backup:verify` OK di server target; durasi dicatat (RTO).
 - [ ] Load test 100 VU di staging sudah diukur (lihat `load-test.md`); hasil dicatat apa adanya.

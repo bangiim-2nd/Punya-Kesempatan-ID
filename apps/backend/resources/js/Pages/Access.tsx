@@ -13,7 +13,7 @@ type Props = {
     audit: AuditRow[];
     breakGlassReasons: Record<string, string>;
     deletionRejectReasons: Record<string, string>;
-    deletions: { id: string; name: string; email: string; requested_at: string }[];
+    deletions: { id: string; active_registrations: number; requested_at: string }[];
 };
 
 const SCOPES: Record<string, string[]> = {
@@ -79,8 +79,9 @@ export default function Access({ assignments, programs, roles, auditFilter, audi
             </Card>
             <Card title={`Permintaan penghapusan data (${deletions.length})`}>
                 <p className="text-sm text-muted">
-                    Diproses sebagai anonimisasi: nama, email, sandi, sesi, consent, dan teks bebas dihapus; registrasi aktif dibatalkan. Angka
-                    agregat (kehadiran, stempel, verifikasi) tetap sebagai data anonim. Tidak dapat dibatalkan.
+                    Identitas pemohon tidak ditampilkan (permintaan diajukan dari sesi peserta). Pemrosesan memisahkan data dari identitas: nama,
+                    email, sandi, sesi, consent, dan teks bebas dihapus; registrasi aktif dibatalkan. Angka agregat (kehadiran, stempel, verifikasi)
+                    tetap tanpa identitas. Tidak dapat dibatalkan; salinan di backup terhapus setelah masa retensi backup.
                 </p>
                 {deletions.length === 0 ? (
                     <p className="text-sm text-muted">Tidak ada permintaan yang menunggu.</p>
@@ -105,7 +106,8 @@ function DeletionRow({ item, reasons }: { item: Props['deletions'][number]; reas
         <li className="grid gap-2 rounded-[12px] border border-line p-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span>
-                    <b>{item.name}</b> <span className="text-xs text-muted">{item.email}</span>
+                    <b>Permintaan …{item.id.slice(-6)}</b>{' '}
+                    <span className="text-xs text-muted">· {item.active_registrations} pendaftaran aktif akan dibatalkan</span>
                 </span>
                 <span className="text-xs text-muted">diminta {formatWib(item.requested_at)}</span>
             </div>

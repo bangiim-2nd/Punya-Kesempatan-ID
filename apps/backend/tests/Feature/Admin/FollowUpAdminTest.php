@@ -11,6 +11,7 @@ use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\Program;
 use App\Modules\FollowUp\Models\FollowUp;
 use App\Modules\Identity\Models\RoleAssignment;
+use App\Modules\Identity\Services\ConsentService;
 use App\Modules\Passport\Models\Passport;
 use App\Modules\Registration\Models\Registration;
 use Database\Seeders\BukaJalanSeeder;
@@ -54,7 +55,11 @@ function fuCheckpoint(Lab $lab, int $days, string $dueAt, array $user = [], ?str
 
 it('menampilkan checkpoint lab ter-scope dengan status lewat tenggat dan hambatan, tanpa email', function () {
     fuOfficer('program', $this->program->id);
-    fuCheckpoint($this->lab, 7, now()->subDay(), ['name' => 'Ani', 'email' => 'ani.rahasia@example.test'], 'Belum punya laptop');
+    $ani = fuCheckpoint($this->lab, 7, now()->subDay(), ['name' => 'Ani', 'email' => 'ani.rahasia@example.test'], 'Belum punya laptop');
+    // Hambatan hanya tampil bila peserta bersedia ditindaklanjuti (consent follow_up aktif).
+    $aniUser = User::query()->find(DB::table('passports')->join('registrations', 'registrations.id', '=', 'passports.registration_id')
+        ->where('passports.id', $ani->passport_id)->value('registrations.user_id'));
+    app(ConsentService::class)->grant($aniUser, 'follow_up');
     fuCheckpoint($this->lab, 30, now()->addDays(20), ['name' => 'Budi']);
     fuCheckpoint($this->otherLab, 7, now()->subDay(), ['name' => 'Citra']);
 

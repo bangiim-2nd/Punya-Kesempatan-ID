@@ -30,7 +30,7 @@ Untuk: tim produk/operasi dan engineer yang menandatangani rilis pilot. Isi kolo
 - [ ] Minimal dua super admin aktif ber-MFA. Semua staf pilot diundang dengan role ber-scope minimal.
 
 ## Keputusan yang harus ada sebelum label demo dihapus (§20, `docs/TBD.md`)
-- [ ] Identitas resmi penyelenggara/pengendali data dan notice privasi final.
+- [ ] Identitas resmi penyelenggara/pengendali data dan notice privasi final. Penyelenggara sudah tampil di portal; **pengendali data** dan perjanjian pemrosesan harus dinyatakan sebelum go-live (ADR-008).
 - [ ] Program resmi, jadwal, kapasitas lab, dan link Zoom.
 - [ ] Kebijakan usia (<18) dan wali.
 - [ ] Retensi data dan alur permintaan penghapusan.

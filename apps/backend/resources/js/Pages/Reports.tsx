@@ -12,6 +12,7 @@ type Props = {
     monthly_cutoff: boolean;
     snapshot: {
         version: string;
+        cutoff: string;
         respondents: number | null;
         questions: { key: string; label: string; options: { code: string; label: string; value: number | null }[] }[];
     };
@@ -107,7 +108,8 @@ export default function Reports({ programs, filters, report, config, has_demo, m
 
             <Card title="Opportunity Snapshot (Check-In sukarela)">
                 <p className="text-sm text-muted">
-                    Responden: <b>{snapshot.respondents ?? hidden}</b> · versi {snapshot.version}. Hanya jumlah per pilihan; jawaban teks peserta tidak
+                    Cut-off snapshot <b>{formatWib(snapshot.cutoff)}</b> (akhir bulan yang sudah lewat) · Responden: <b>{snapshot.respondents ?? hidden}</b> · versi{' '}
+                    {snapshot.version}. Hanya jumlah per pilihan; jawaban teks peserta tidak
                     ditampilkan. Untuk evaluasi kebutuhan layanan, bukan gambaran seluruh generasi.
                 </p>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

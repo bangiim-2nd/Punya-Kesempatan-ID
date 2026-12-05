@@ -51,6 +51,7 @@ class RegistrationAdminController extends Controller
             'cancelReasons' => self::CANCEL_REASONS,
             'waitlistByLab' => Registration::query()->where('program_id', $program->id)->where('status', Registration::WAITLISTED)
                 ->selectRaw('lab_id, COUNT(*) as n')->groupBy('lab_id')->pluck('n', 'lab_id'),
+            'limited' => $rows->count() >= 500,
             'rows' => $rows->map(fn (Registration $r) => [
                 'id' => $r->id,
                 'name' => $r->user->name,
@@ -86,8 +87,8 @@ class RegistrationAdminController extends Controller
     {
         $lab = Lab::query()->findOrFail($labId);
         $program = StaffScope::programs($request->user('staff'), 'program_manager')->whereKey($lab->program_id)->firstOrFail();
-        if ($program->status !== 'published') {
-            return back()->withErrors(['action' => 'Promosi daftar tunggu hanya untuk program yang tayang.']);
+        if (! PromoteWaitlist::programAllowsPromotion($lab)) {
+            return back()->withErrors(['action' => 'Promosi daftar tunggu hanya untuk program yang tayang dan kegiatannya belum dimulai.']);
         }
 
         $promoted = $promote($lab->id);
@@ -100,7 +101,7 @@ class RegistrationAdminController extends Controller
     public function export(Request $request, AuditLogger $audit): StreamedResponse
     {
         [, $program, $filters] = $this->resolve($request);
-        $rows = $this->rows($program, $filters);
+        $rows = $this->rows($program, $filters, limit: null); // ekspor lengkap (tidak dipotong 500)
 
         $audit->record($request->user('staff')->id, 'registration.exported', 'program', $program->id, ['count' => $rows->count(), 'view' => 'registrations']);
 
@@ -108,7 +109,7 @@ class RegistrationAdminController extends Controller
             $out = fopen('php://output', 'w');
             fputcsv($out, ['nama', 'lab', 'status', 'posisi_daftar_tunggu', 'terdaftar_wib']);
             foreach ($rows as $r) {
-                fputcsv($out, [self::csvSafe($r->user->name), $r->lab->title, $r->status, $r->waitlist_position ?? '',
+                fputcsv($out, [self::csvSafe($r->user->name), self::csvSafe($r->lab->title), $r->status, $r->waitlist_position ?? '',
                     $r->created_at?->setTimezone('Asia/Jakarta')->format('Y-m-d H:i')]);
             }
             fclose($out);
@@ -134,7 +135,7 @@ class RegistrationAdminController extends Controller
     }
 
     /** @return Collection<int, Registration> */
-    private function rows(Program $program, array $filters): Collection
+    private function rows(Program $program, array $filters, ?int $limit = 500): Collection
     {
         $rows = Registration::query()
             ->where('program_id', $program->id)
@@ -144,7 +145,7 @@ class RegistrationAdminController extends Controller
             ->orderByRaw("FIELD(status, 'confirmed', 'waitlisted', 'pending_verification', 'cancelled', 'expired')")
             ->orderBy('waitlisted_at')
             ->orderBy('created_at')
-            ->limit(500)
+            ->when($limit, fn ($q, $n) => $q->limit($n))
             ->get();
 
         // Posisi daftar tunggu per lab (FIFO menurut waitlisted_at), sama dengan urutan promosi.
@@ -167,6 +168,6 @@ class RegistrationAdminController extends Controller
     /** Cegah formula injection di spreadsheet (=, +, -, @). */
     private static function csvSafe(string $value): string
     {
-        return preg_match('/^[=+\-@\t\r]/', $value) ? "'".$value : $value;
+        return preg_match('/^[=+\-@\t\r|%]/', ltrim($value, " \t")) ? "'".$value : $value;
     }
 }

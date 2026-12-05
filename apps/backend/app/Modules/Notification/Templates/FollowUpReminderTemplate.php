@@ -4,6 +4,7 @@ namespace App\Modules\Notification\Templates;
 
 use App\Models\User;
 use App\Modules\FollowUp\Models\FollowUp;
+use App\Modules\Identity\Models\Consent;
 use App\Modules\Identity\Services\ConsentService;
 use App\Modules\Identity\Support\UnsubscribeToken;
 use App\Modules\Notification\Contracts\OutboxTemplate;
@@ -33,7 +34,9 @@ final class FollowUpReminderTemplate implements OutboxTemplate
         }
 
         $base = rtrim((string) config('bukajalan.portal_url'), '/');
-        $token = rawurlencode(UnsubscribeToken::make($recipient->id));
+        $consentId = (string) Consent::query()->where('user_id', $recipient->id)->where('purpose', 'follow_up')
+            ->whereNull('withdrawn_at')->orderByDesc('granted_at')->value('id');
+        $token = rawurlencode(UnsubscribeToken::make($consentId));
 
         return (new RegistrationStatusMail(
             subjectLine: "Cek langkahmu: D+{$followUp->checkpoint_days}",
@@ -42,7 +45,8 @@ final class FollowUpReminderTemplate implements OutboxTemplate
             note: 'Tindak lanjut ini sukarela. Kamu bisa berhenti menerima pengingat kapan saja lewat tautan di bawah email ini.',
             actionUrl: $base.'/buka-jalan/paspor/tindak-lanjut',
             actionLabel: 'Perbarui kemajuan',
-            unsubscribeUrl: $base.'/berhenti-pengingat?t='.$token,
+            // Halaman manusia: token di FRAGMENT (tidak masuk log server). One-click: URL lengkap (RFC 8058).
+            unsubscribeUrl: $base.'/berhenti-pengingat#t='.$token,
             oneClickUnsubscribeUrl: $base.'/api/unsubscribe?t='.$token,
         ))->to($recipient->email, $recipient->name);
     }

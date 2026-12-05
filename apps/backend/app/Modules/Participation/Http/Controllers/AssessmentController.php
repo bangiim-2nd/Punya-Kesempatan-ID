@@ -39,21 +39,25 @@ class AssessmentController extends Controller
         $answers['january_step'] = filled($answers['january_step'] ?? null) ? trim($answers['january_step']) : null;
 
         $created = DB::transaction(function () use ($registration, $answers) {
-            $existing = Assessment::query()->where('registration_id', $registration->id)
-                ->where('schema_version', CheckInSchema::VERSION)->lockForUpdate()->first();
-            if ($existing !== null) {
-                $existing->forceFill(['answers_json' => $answers, 'updated_at' => now()])->save();
-
-                return false;
+            // Kunci baris registrasi (selalu ada) → kiriman pertama yang serentak terserialisasi.
+            Registration::query()->whereKey($registration->id)->lockForUpdate()->first();
+            $now = now();
+            $assessment = Assessment::query()->where('registration_id', $registration->id)
+                ->where('schema_version', CheckInSchema::VERSION)->first();
+            $created = $assessment === null;
+            if ($created) {
+                $assessment = Assessment::query()->create([
+                    'registration_id' => $registration->id,
+                    'schema_version' => CheckInSchema::VERSION,
+                    'answers_json' => $answers,
+                    'submitted_at' => $now,
+                ]);
+            } else {
+                $assessment->forceFill(['answers_json' => $answers, 'updated_at' => $now])->save();
             }
-            Assessment::query()->create([
-                'registration_id' => $registration->id,
-                'schema_version' => CheckInSchema::VERSION,
-                'answers_json' => $answers,
-                'submitted_at' => now(),
-            ]);
+            // Riwayat revisi append-only ditulis oleh event model Assessment (AC12).
 
-            return true;
+            return $created;
         });
 
         return response()->json(['data' => ['status' => 'saved', 'schema_version' => CheckInSchema::VERSION]], $created ? 201 : 200);

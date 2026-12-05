@@ -56,8 +56,9 @@ async function Content() {
         <CheckInForm registrationId={passport.passport.registration_id} checkIn={checkIn} />
       </section>
       <p className="text-xs text-muted">
-        Jawaban hanya ditampilkan ke tim dalam bentuk jumlah agregat (tanpa nama) untuk evaluasi layanan. Teks bebasmu tidak
-        ditampilkan dalam laporan.
+        Jawaban dipakai untuk menyiapkan dan mengevaluasi layanan ini (dasar: persetujuan layanan), hanya dalam bentuk jumlah agregat
+        tanpa nama dan per akhir bulan. Teks bebasmu tidak ditampilkan dalam laporan. Riset atau publikasi di luar layanan memerlukan
+        persetujuan riset terpisah.
       </p>
     </div>
   );

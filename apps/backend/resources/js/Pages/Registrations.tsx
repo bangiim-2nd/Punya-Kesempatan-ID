@@ -10,6 +10,7 @@ type Props = {
     programPublished: boolean;
     cancelReasons: Record<string, string>;
     waitlistByLab: Record<string, number>;
+    limited: boolean;
     rows: Row[];
 };
 
@@ -22,7 +23,7 @@ const STATUS: Record<string, string> = {
 };
 
 /** Registrasi (§14): filter, waitlist, pembatalan beralasan, ekspor terbatas tanpa email. */
-export default function Registrations({ programs, filters, programPublished, cancelReasons, waitlistByLab, rows }: Props) {
+export default function Registrations({ programs, filters, programPublished, cancelReasons, waitlistByLab, limited, rows }: Props) {
     const program = programs.find((p) => p.id === filters.program) ?? programs[0];
 
     function apply(next: Partial<Props['filters']>) {
@@ -90,7 +91,8 @@ export default function Registrations({ programs, filters, programPublished, can
                     kapasitas lab.
                 </p>
             </Card>
-            <Card title={`Registrasi (${rows.length})`}>
+            <Card title={`Registrasi (${rows.length}${limited ? '+' : ''})`}>
+                {limited ? <p className="text-xs text-muted">Layar menampilkan 500 baris pertama; ekspor CSV memuat semua baris sesuai filter.</p> : null}
                 {rows.length === 0 ? (
                     <EmptyState>Tidak ada registrasi untuk filter ini.</EmptyState>
                 ) : (

@@ -5,6 +5,7 @@ namespace App\Modules\Identity\Services;
 use App\Models\User;
 use App\Modules\Identity\Events\ConsentWithdrawn;
 use App\Modules\Identity\Models\Consent;
+use App\Support\Privacy\PrivacyLedger;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -68,6 +69,8 @@ final class ConsentService
 
             if ($count > 0) {
                 DB::afterCommit(fn () => event(new ConsentWithdrawn($user->id, $purpose)));
+                // Ledger di luar DB: penarikan diterapkan ulang bila DB dipulihkan dari backup (E08 M3).
+                DB::afterCommit(fn () => PrivacyLedger::append('consent_withdrawn', $user->id, ['purpose' => $purpose]));
             }
         });
 

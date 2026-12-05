@@ -259,10 +259,10 @@ it('email pengingat memuat tautan berhenti + header List-Unsubscribe one-click',
     $this->artisan('outbox:dispatch');
 
     $mail = Mail::sent(RegistrationStatusMail::class)->sole();
-    $token = UnsubscribeToken::make($this->user->id);
+    $token = UnsubscribeToken::make(fuActiveConsentId($this->user));
     $headers = $mail->headers()->text;
 
-    expect($mail->unsubscribeUrl)->toBe('https://portal.test/berhenti-pengingat?t='.rawurlencode($token))
+    expect($mail->unsubscribeUrl)->toBe('https://portal.test/berhenti-pengingat#t='.rawurlencode($token))
         ->and($headers['List-Unsubscribe'])->toBe('<https://portal.test/api/unsubscribe?t='.rawurlencode($token).'>')
         ->and($headers['List-Unsubscribe-Post'])->toBe('List-Unsubscribe=One-Click')
         ->and($mail->render())->toContain('Berhenti menerima pengingat tindak lanjut');
@@ -271,12 +271,13 @@ it('email pengingat memuat tautan berhenti + header List-Unsubscribe one-click',
 it('berhenti satu klik menarik consent, menghentikan checkpoint, idempoten, dan menolak token palsu', function () {
     $this->consents->grant($this->user, 'follow_up');
     $this->artisan('followups:schedule');
-    $token = UnsubscribeToken::make($this->user->id);
+    $token = UnsubscribeToken::make(fuActiveConsentId($this->user));
 
     $this->postJson('/api/v1/unsubscribe/follow-up', ['token' => $token])->assertUnauthorized(); // tanpa BFF
-    $this->postJson('/api/v1/unsubscribe/follow-up', ['token' => substr($token, 0, -1).'0'], bffHeaders())->assertStatus(422);
+    $this->postJson('/api/v1/unsubscribe/follow-up', ['token' => substr($token, 0, -1).strtr(substr($token, -1), '0123456789abcdef', '123456789abcdef0')], bffHeaders())->assertStatus(422);
     $other = User::factory()->create();
-    $forged = $other->id.'.'.explode('.', $token)[1]; // tanda tangan milik user lain
+    $this->consents->grant($other, 'follow_up');
+    $forged = fuActiveConsentId($other).'.'.explode('.', $token)[1]; // tanda tangan milik consent lain
     $this->postJson('/api/v1/unsubscribe/follow-up', ['token' => $forged], bffHeaders())->assertStatus(422);
 
     $this->postJson('/api/v1/unsubscribe/follow-up', ['token' => $token], bffHeaders())->assertOk();
@@ -284,4 +285,19 @@ it('berhenti satu klik menarik consent, menghentikan checkpoint, idempoten, dan 
 
     expect($this->consents->hasActive($this->user, 'follow_up'))->toBeFalse()
         ->and(FollowUp::query()->pluck('status')->unique()->all())->toBe(['opted_out']);
+});
+
+function fuActiveConsentId(User $user): string
+{
+    return (string) DB::table('consents')->where('user_id', $user->id)->where('purpose', 'follow_up')->whereNull('withdrawn_at')->value('id');
+}
+
+it('token email lama tidak berlaku setelah peserta opt-in ulang (review privacy E08 m5)', function () {
+    $this->consents->grant($this->user, 'follow_up');
+    $oldToken = UnsubscribeToken::make(fuActiveConsentId($this->user));
+    $this->postJson('/api/v1/unsubscribe/follow-up', ['token' => $oldToken], bffHeaders())->assertOk();
+
+    $this->consents->grant($this->user, 'follow_up'); // opt-in ulang = consent baru
+    $this->postJson('/api/v1/unsubscribe/follow-up', ['token' => $oldToken], bffHeaders())->assertOk(); // idempoten
+    expect($this->consents->hasActive($this->user, 'follow_up'))->toBeTrue(); // consent baru tidak tersentuh
 });

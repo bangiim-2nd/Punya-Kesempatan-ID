@@ -14,9 +14,17 @@ export function UnsubscribePanel() {
   const [message, setMessage] = useState<string | null>(null);
   const status = useRef<HTMLDivElement>(null);
 
+  const captured = useRef<string | null | undefined>(undefined);
+
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- sinkronisasi satu kali dari URL browser
-    setToken(new URLSearchParams(window.location.search).get("t"));
+    // Token di FRAGMENT (#t=, tidak dikirim ke server/log); fallback query untuk tautan lama.
+    // Ref menahan bacaan pertama: StrictMode (dev) menjalankan effect dua kali setelah URL dibersihkan.
+    if (captured.current === undefined) {
+      const url = new URL(window.location.href);
+      captured.current = new URLSearchParams(url.hash.replace(/^#/, "")).get("t") ?? url.searchParams.get("t");
+      if (url.hash || url.search) window.history.replaceState(window.history.state, "", url.pathname);
+    }
+    setToken(captured.current);
   }, []);
 
   async function confirm() {

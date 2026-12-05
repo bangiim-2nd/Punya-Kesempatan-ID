@@ -98,6 +98,8 @@ it('menghitung KPI asesmen dan Opportunity Snapshot ter-supresi tanpa teks bebas
             'answers_json' => ['opportunity' => $i <= 6 ? 'skill' : 'career', 'barrier' => 'informasi', 'support' => ['mentor'], 'january_step' => "Rahasia langkah {$i}"]]);
     }
 
+    // Snapshot memakai cut-off akhir bulan yang sudah lewat (anti-differencing) → lihat dari Januari.
+    $this->travelTo(now()->addMonth()->startOfMonth()->addDays(2));
     $res = $this->actingAs($pm, 'staff')->withSession(['staff.mfa_passed' => true])->withoutVite()
         ->get('/admin/laporan?program='.$this->program->id)->assertOk()
         ->assertInertia(fn (Assert $p) => $p->where('snapshot.respondents', 7)

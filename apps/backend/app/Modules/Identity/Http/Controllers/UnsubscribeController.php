@@ -3,6 +3,7 @@
 namespace App\Modules\Identity\Http\Controllers;
 
 use App\Models\User;
+use App\Modules\Identity\Models\Consent;
 use App\Modules\Identity\Services\ConsentService;
 use App\Modules\Identity\Support\UnsubscribeToken;
 use Illuminate\Http\JsonResponse;
@@ -19,14 +20,18 @@ class UnsubscribeController extends Controller
     public function followUp(Request $request, ConsentService $consents): JsonResponse
     {
         $token = (string) $request->validate(['token' => ['required', 'string', 'max:100']])['token'];
-        $userId = UnsubscribeToken::verify($token);
-        $user = $userId === null ? null : User::query()->find($userId);
+        $consentId = UnsubscribeToken::verify($token);
+        $consent = $consentId === null ? null : Consent::query()->where('purpose', 'follow_up')->find($consentId);
+        $user = $consent === null ? null : User::query()->find($consent->user_id);
 
         if ($user === null) {
             return response()->json(['error' => ['code' => 'INVALID_TOKEN', 'message' => 'Tautan berhenti langganan tidak valid.']], 422);
         }
 
-        $consents->withdraw($user, 'follow_up');
+        // Consent yang ditautkan sudah ditarik → idempoten; opt-in ULANG (consent baru) tidak terpengaruh.
+        if ($consent->withdrawn_at === null) {
+            $consents->withdraw($user, 'follow_up');
+        }
 
         return response()->json(['data' => ['status' => 'unsubscribed']]);
     }
