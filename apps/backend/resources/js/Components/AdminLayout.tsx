@@ -75,6 +75,12 @@ export default function AdminLayout({ title, children }: { title: string; childr
                 {errors.action ? <Alert tone="error">{errors.action}</Alert> : null}
                 {children}
             </main>
+            <footer className="mx-auto w-[min(1200px,calc(100%-28px))] border-t border-line py-4 text-xs text-muted">
+                Developed by bangiim from{' '}
+                <a href="https://glopin.id/" target="_blank" rel="noopener noreferrer" className="font-bold text-deep underline">
+                    GLOPIN
+                </a>
+            </footer>
         </>
     );
 }

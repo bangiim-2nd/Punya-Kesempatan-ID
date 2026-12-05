@@ -20,8 +20,16 @@ export function Footer() {
             <span className="mt-1">{footer.version}</span>
           </nav>
         </div>
-        <div className="mt-[25px] border-t border-[#454b52] pt-[15px] text-[11px] text-[#aab0b7]">
-          {site.name.toUpperCase()} — {site.hashtag} · Halaman demo: belum ada pendaftaran resmi.
+        <div className="mt-[25px] flex flex-col gap-1.5 border-t border-[#454b52] pt-[15px] text-[11px] text-[#aab0b7] sm:flex-row sm:justify-between">
+          <span>
+            {site.name.toUpperCase()} — {site.hashtag} · Halaman demo: belum ada pendaftaran resmi.
+          </span>
+          <span>
+            Developed by bangiim from{" "}
+            <a className="text-[#ffd0b5] hover:underline" href="https://glopin.id/" target="_blank" rel="noopener noreferrer">
+              GLOPIN
+            </a>
+          </span>
         </div>
       </div>
     </footer>
