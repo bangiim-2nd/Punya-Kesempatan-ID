@@ -5,6 +5,7 @@ use App\Modules\Catalog\Http\Controllers\PublicCatalogController;
 use App\Modules\FollowUp\Http\Controllers\FollowUpController;
 use App\Modules\Identity\Http\Controllers\AuthController;
 use App\Modules\Identity\Http\Controllers\MeController;
+use App\Modules\Identity\Http\Controllers\UnsubscribeController;
 use App\Modules\Identity\Http\Middleware\VerifyBffRequest;
 use App\Modules\Opportunity\Http\Controllers\OpportunityController;
 use App\Modules\Participation\Http\Controllers\AssessmentController;
@@ -26,6 +27,9 @@ Route::middleware('throttle:public-read')->group(function () {
     Route::get('auth/config', [AuthController::class, 'config']);
     Route::get('programs/{slug}/opportunities', [OpportunityController::class, 'index']);
 });
+
+// Berhenti menerima pengingat tindak lanjut tanpa login (RFC 8058) — hanya BFF.
+Route::middleware([VerifyBffRequest::class, 'throttle:auth-verify'])->post('unsubscribe/follow-up', [UnsubscribeController::class, 'followUp']);
 
 // Autentikasi — hanya BFF.
 Route::middleware([VerifyBffRequest::class])->prefix('auth')->group(function () {

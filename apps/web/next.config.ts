@@ -36,6 +36,9 @@ const nextConfig: NextConfig = {
       { source: "/masuk", headers: [...privateHeaders, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/masuk/:path*", headers: [...privateHeaders, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/api/bff/:path*", headers: privateHeaders },
+      // Token berhenti langganan ada di query → tanpa Referer, tanpa cache/indeks.
+      { source: "/berhenti-pengingat", headers: [...privateHeaders, { key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/api/unsubscribe", headers: privateHeaders },
     ];
   },
 };

@@ -15,6 +15,9 @@
             <a href="{{ $actionUrl }}" style="display:inline-block;background:#ec6b2e;color:#181e25;font-weight:800;text-decoration:none;padding:13px 21px;border-radius:11px">{{ $actionLabel }}</a>
           </p>
           <p style="margin:0;font-size:13px;color:#606972">Layanan Buka Jalan tidak mensyaratkan keanggotaan atau dukungan politik.</p>
+          @if ($unsubscribeUrl)
+          <p style="margin:12px 0 0;font-size:12px;color:#606972"><a href="{{ $unsubscribeUrl }}" style="color:#606972">Berhenti menerima pengingat tindak lanjut</a></p>
+          @endif
         </td></tr>
       </table>
       <p style="font-size:11px;color:#606972;margin-top:14px">Buka Jalan — #PunyaKesempatanSama</p>
