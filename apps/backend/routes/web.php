@@ -75,5 +75,7 @@ Route::prefix('admin')->name('admin.')->middleware(AdminSecurityHeaders::class)-
         Route::post('akses/role', [AccessAdminController::class, 'assign'])->middleware('throttle:30,1');
         Route::delete('akses/role/{id}', [AccessAdminController::class, 'revoke']);
         Route::post('akses/mfa-reset/{userId}', [AccessAdminController::class, 'resetMfa'])->middleware('throttle:10,1');
+        Route::post('akses/penghapusan/{id}/proses', [AccessAdminController::class, 'processDeletion'])->middleware('throttle:10,1');
+        Route::post('akses/penghapusan/{id}/tolak', [AccessAdminController::class, 'rejectDeletion'])->middleware('throttle:10,1');
     });
 });

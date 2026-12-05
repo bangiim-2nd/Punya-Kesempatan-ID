@@ -59,3 +59,49 @@ export function FollowUpConsentToggle({ active, policyVersion }: { active: boole
     </div>
   );
 }
+
+/**
+ * Permintaan penghapusan data (ADR-019). Diproses tim sebagai anonimisasi; sampai diproses
+ * akun tetap bisa dipakai. Konfirmasi eksplisit (checkbox) — tidak ada penghapusan instan.
+ */
+export function DeletionRequestForm({ status }: { status: { status: "pending" | "completed" | "rejected"; requested_at: string } | null }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (status?.status === "pending") {
+    return (
+      <p role="status" className="text-sm">
+        Permintaan penghapusan sudah kami terima dan sedang diproses tim. Akunmu tetap bisa dipakai sampai diproses.
+      </p>
+    );
+  }
+
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    const res = await bffPost("me/deletion-request", { confirm });
+    setBusy(false);
+    if (!res.ok) return setError(res.fields.confirm?.[0] ?? res.message);
+    router.refresh();
+  }
+
+  return (
+    <div className="grid gap-2" aria-busy={busy}>
+      <p className="text-sm text-muted">
+        Kami akan menghapus nama, email, rencana, dan catatanmu, mencabut semua persetujuan, serta membatalkan pendaftaran yang masih
+        aktif. Data jumlah (tanpa identitas) tetap dipakai untuk laporan agregat. Proses ini tidak dapat dibatalkan.
+      </p>
+      {status?.status === "rejected" ? <Alert tone="info">Permintaan sebelumnya tidak dapat diproses. Kamu bisa mengajukan lagi atau hubungi tim.</Alert> : null}
+      {error ? <Alert tone="error">{error}</Alert> : null}
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} disabled={busy} className="mt-0.5 size-4 accent-deep" />
+        Saya mengerti dan ingin data saya dihapus.
+      </label>
+      <button type="button" onClick={submit} disabled={busy || !confirm} className={`${secondaryButton} w-fit`}>
+        {busy ? "Mengirim…" : "Ajukan penghapusan data"}
+      </button>
+    </div>
+  );
+}

@@ -13,7 +13,9 @@
 - [ ] Ambang publikasi agregat (default `BJ_REPORT_MIN_CELL=5`, ADR-015)
 - [ ] Approval publish
 - [ ] Tim & anggaran development
-- [ ] Retensi & penghapusan: user tak terverifikasi, registrasi expired, outbox, idempotency (ADR-011 P2, E08)
+- [ ] Retensi & penghapusan: user tak terverifikasi, registrasi expired, outbox, idempotency (ADR-011 P2). Alur permintaan penghapusan (anonimisasi) sudah ada — ADR-019; retensi otomatis masih TBD
 - [ ] Notice privasi final menggantikan draft-0.1 (ADR-011)
 - [ ] Kebijakan reaktivasi setelah pembatalan (ADR-005/011)
 - [ ] Persetujuan promosi waitlist otomatis (ADR-005/011)
+- [ ] Isi pertanyaan Opportunity Check-In final setelah prototype testing (ADR-019)
+- [ ] Notice privasi: hak penghapusan + jeda retensi backup 14 hari (ADR-018/019)

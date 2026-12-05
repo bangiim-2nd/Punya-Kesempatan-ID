@@ -4,6 +4,7 @@ use App\Modules\ActionPlan\Http\Controllers\ActionPlanController;
 use App\Modules\Catalog\Http\Controllers\PublicCatalogController;
 use App\Modules\FollowUp\Http\Controllers\FollowUpController;
 use App\Modules\Identity\Http\Controllers\AuthController;
+use App\Modules\Identity\Http\Controllers\DeletionRequestController;
 use App\Modules\Identity\Http\Controllers\MeController;
 use App\Modules\Identity\Http\Controllers\UnsubscribeController;
 use App\Modules\Identity\Http\Middleware\VerifyBffRequest;
@@ -55,6 +56,10 @@ Route::middleware([VerifyBffRequest::class, 'auth:participant'])->prefix('me')->
     Route::get('consents', [MeController::class, 'consents']);
     Route::post('consents', [MeController::class, 'grantConsent']);
     Route::post('consents/{purpose}/withdraw', [MeController::class, 'withdrawConsent']);
+
+    // Permintaan penghapusan data (ADR-019) — diproses super admin sebagai anonimisasi.
+    Route::get('deletion-request', [DeletionRequestController::class, 'show']);
+    Route::post('deletion-request', [DeletionRequestController::class, 'store'])->middleware('throttle:5,1');
     Route::post('password', [MeController::class, 'setPassword'])->middleware('throttle:auth');
 
     Route::get('registrations', [RegistrationController::class, 'index']);

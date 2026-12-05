@@ -209,3 +209,10 @@ export type CheckInView = {
 export function getCheckIn(registrationId: string): Promise<CheckInView | null> {
   return getOwned<CheckInView>(`me/registrations/${registrationId}/assessment`);
 }
+
+export type DeletionRequestView = { status: "pending" | "completed" | "rejected"; requested_at: string } | null;
+
+/** Status permintaan penghapusan data terakhir (ADR-019). */
+export async function getDeletionRequest(): Promise<DeletionRequestView> {
+  return (await getOwned<DeletionRequestView>("me/deletion-request")) ?? null;
+}

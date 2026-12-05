@@ -7,10 +7,12 @@ use App\Modules\Admin\Actions\AssignStaffRole;
 use App\Modules\Admin\Services\StaffAuth;
 use App\Modules\Admin\Support\StaffScope;
 use App\Modules\Catalog\Models\Program;
+use App\Modules\Identity\Actions\AnonymizeUser;
 use App\Modules\Identity\Models\RoleAssignment;
 use App\Modules\Identity\Services\SessionManager;
 use App\Modules\Notification\Services\OutboxWriter;
 use App\Support\Audit\AuditLogger;
+use App\Support\Http\ApiException;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,6 +38,12 @@ class AccessAdminController extends Controller
     /** Role yang membuka data pribadi peserta. */
     private const DATA_ROLES = ['facilitator', 'follow_up_officer', 'program_manager'];
 
+    public const DELETION_REJECT_REASONS = [
+        'identitas_tidak_terverifikasi' => 'Identitas pemohon tidak dapat diverifikasi',
+        'kewajiban_hukum' => 'Ada kewajiban hukum untuk menyimpan data (dicatat terpisah)',
+        'duplikat' => 'Permintaan ganda',
+    ];
+
     public const BREAK_GLASS_REASONS = [
         'insiden_layanan' => 'Insiden layanan yang perlu ditangani langsung',
         'pengganti_petugas' => 'Menggantikan petugas yang berhalangan',
@@ -57,10 +65,19 @@ class AccessAdminController extends Controller
             ->orderByDesc('a.timestamp')->limit(150)
             ->get(['a.id', 'a.action', 'a.resource_type', 'a.resource_id', 'a.timestamp', 'a.safe_metadata', 'u.name as actor']);
 
-        $logger->record($request->user('staff')->id, 'pii.viewed', 'role_assignment', null, ['view' => 'access', 'count' => $assignments->count()]);
+        $deletions = DB::table('deletion_requests as d')->join('users as u', 'u.id', '=', 'd.user_id')
+            ->where('d.status', 'pending')->orderBy('d.requested_at')->limit(100)
+            ->get(['d.id', 'd.requested_at', 'u.name', 'u.email']);
+
+        $logger->record($request->user('staff')->id, 'pii.viewed', 'role_assignment', null, ['view' => 'access', 'count' => $assignments->count() + $deletions->count()]);
 
         return Inertia::render('Access', [
             'breakGlassReasons' => self::BREAK_GLASS_REASONS,
+            'deletionRejectReasons' => self::DELETION_REJECT_REASONS,
+            'deletions' => $deletions->map(fn ($d) => [
+                'id' => $d->id, 'name' => $d->name, 'email' => StaffScope::maskEmail($d->email),
+                'requested_at' => CarbonImmutable::parse($d->requested_at, 'UTC')->toIso8601ZuluString(),
+            ]),
             'assignments' => $assignments->map(fn (RoleAssignment $a) => [
                 'id' => $a->id,
                 'user_id' => $a->user_id,
@@ -169,6 +186,38 @@ class AccessAdminController extends Controller
         $audit->record($staff->id, 'staff.mfa_reset', 'user', $target->id, []);
 
         return back()->with('success', "MFA {$target->name} direset. Undangan atur sandi dikirim; MFA wajib diaktifkan ulang.");
+    }
+
+    /** Proses permintaan penghapusan: anonimisasi (step-up MFA; tidak dapat dibatalkan). */
+    public function processDeletion(Request $request, string $id, StaffAuth $auth, AnonymizeUser $anonymize): RedirectResponse
+    {
+        $staff = $this->authorizeSuperAdmin($request);
+        $this->stepUp($staff, $request->validate(['code' => ['required', 'string', 'max:20']])['code'], $auth);
+
+        $req = DB::table('deletion_requests')->where('id', $id)->where('status', 'pending')->first() ?? abort(404);
+        $user = User::query()->findOrFail($req->user_id);
+
+        try {
+            $anonymize($staff, $user);
+        } catch (ApiException $e) {
+            return back()->withErrors(['action' => $e->getMessage()]);
+        }
+        DB::table('deletion_requests')->where('id', $id)->update(['status' => 'completed', 'processed_at' => now(), 'processed_by' => $staff->id]);
+
+        return back()->with('success', 'Data peserta dianonimkan. Agregat laporan tetap utuh tanpa identitas.');
+    }
+
+    public function rejectDeletion(Request $request, string $id, AuditLogger $audit): RedirectResponse
+    {
+        $staff = $this->authorizeSuperAdmin($request);
+        $data = $request->validate(['reason_code' => ['required', Rule::in(array_keys(self::DELETION_REJECT_REASONS))]]);
+
+        $updated = DB::table('deletion_requests')->where('id', $id)->where('status', 'pending')
+            ->update(['status' => 'rejected', 'processed_at' => now(), 'processed_by' => $staff->id, 'reason_code' => $data['reason_code']]);
+        abort_if($updated === 0, 404);
+        $audit->record($staff->id, 'deletion.rejected', 'deletion_request', $id, ['reason_code' => $data['reason_code']]);
+
+        return back()->with('success', 'Permintaan ditolak dan tercatat.');
     }
 
     /** Step-up: konfirmasi kode MFA (TOTP/pemulihan) milik super admin untuk aksi berisiko tinggi. */

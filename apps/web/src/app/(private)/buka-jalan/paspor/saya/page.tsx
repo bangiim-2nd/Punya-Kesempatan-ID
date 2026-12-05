@@ -3,11 +3,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { FollowUpConsentToggle, LogoutButton } from "@/components/account/AccountActions";
+import { DeletionRequestForm, FollowUpConsentToggle, LogoutButton } from "@/components/account/AccountActions";
 import { AuthLoading, AuthUnavailable } from "@/components/auth/AuthUnavailable";
 import { SetPasswordForm } from "@/components/auth/PasswordForms";
 import { PageHead, StampBadge } from "@/components/passport/PassportParts";
-import { getCurrentUser, getLoginMethod, getMyPassport, getMyRegistrations } from "@/lib/bff/server-session";
+import { getCurrentUser, getDeletionRequest, getLoginMethod, getMyPassport, getMyRegistrations } from "@/lib/bff/server-session";
 
 /**
  * Halaman pribadi: noindex di sini (dan di layout (private)); Cache-Control: no-store +
@@ -48,12 +48,14 @@ async function AccountContent({ searchParams }: { searchParams: PageProps<"/buka
   let config;
   let registrations;
   let passport;
+  let deletion;
   try {
-    [current, config, registrations, passport] = await Promise.all([
+    [current, config, registrations, passport, deletion] = await Promise.all([
       getCurrentUser(),
       getLoginMethod(),
       getMyRegistrations(),
       getMyPassport(),
+      getDeletionRequest(),
     ]);
   } catch {
     return <div className="py-16"><AuthUnavailable retryHref="/buka-jalan/paspor/saya" /></div>;
@@ -130,6 +132,11 @@ async function AccountContent({ searchParams }: { searchParams: PageProps<"/buka
       <section aria-labelledby="tindak-lanjut-title" className="grid gap-3 rounded-[18px] border border-line bg-paper p-5 sm:p-6">
         <h2 id="tindak-lanjut-title" className="font-display text-xl font-bold">Tindak lanjut</h2>
         <FollowUpConsentToggle active={followUpActive} policyVersion={config.privacyNoticeVersion} />
+      </section>
+
+      <section aria-labelledby="hapus-data-title" className="grid gap-3 rounded-[18px] border border-line bg-paper p-5 sm:p-6">
+        <h2 id="hapus-data-title" className="font-display text-xl font-bold">Hapus data saya</h2>
+        <DeletionRequestForm status={deletion} />
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

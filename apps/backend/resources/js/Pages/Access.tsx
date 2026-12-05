@@ -12,6 +12,8 @@ type Props = {
     auditFilter: string | null;
     audit: AuditRow[];
     breakGlassReasons: Record<string, string>;
+    deletionRejectReasons: Record<string, string>;
+    deletions: { id: string; name: string; email: string; requested_at: string }[];
 };
 
 const SCOPES: Record<string, string[]> = {
@@ -24,7 +26,7 @@ const SCOPES: Record<string, string[]> = {
 };
 
 /** Access & Privacy (§14) — super admin. Semua perubahan diaudit; reset MFA butuh kode MFA Anda. */
-export default function Access({ assignments, programs, roles, auditFilter, audit, breakGlassReasons }: Props) {
+export default function Access({ assignments, programs, roles, auditFilter, audit, breakGlassReasons, deletionRejectReasons, deletions }: Props) {
     return (
         <AdminLayout title="Akses & Privasi">
             <AssignForm programs={programs} roles={roles} breakGlassReasons={breakGlassReasons} />
@@ -75,10 +77,103 @@ export default function Access({ assignments, programs, roles, auditFilter, audi
                     ))}
                 </ul>
             </Card>
-            <Card title="Permintaan penghapusan data">
-                <p className="text-sm text-muted">Alur permintaan penghapusan/anonimisasi menyusul bersama kebijakan retensi (TBD, E08).</p>
+            <Card title={`Permintaan penghapusan data (${deletions.length})`}>
+                <p className="text-sm text-muted">
+                    Diproses sebagai anonimisasi: nama, email, sandi, sesi, consent, dan teks bebas dihapus; registrasi aktif dibatalkan. Angka
+                    agregat (kehadiran, stempel, verifikasi) tetap sebagai data anonim. Tidak dapat dibatalkan.
+                </p>
+                {deletions.length === 0 ? (
+                    <p className="text-sm text-muted">Tidak ada permintaan yang menunggu.</p>
+                ) : (
+                    <ul className="grid gap-2">
+                        {deletions.map((d) => (
+                            <DeletionRow key={d.id} item={d} reasons={deletionRejectReasons} />
+                        ))}
+                    </ul>
+                )}
             </Card>
         </AdminLayout>
+    );
+}
+
+function DeletionRow({ item, reasons }: { item: Props['deletions'][number]; reasons: Record<string, string> }) {
+    const [mode, setMode] = useState<'idle' | 'process' | 'reject'>('idle');
+    const processForm = useForm({ code: '' });
+    const [reason, setReason] = useState(Object.keys(reasons)[0] ?? '');
+
+    return (
+        <li className="grid gap-2 rounded-[12px] border border-line p-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span>
+                    <b>{item.name}</b> <span className="text-xs text-muted">{item.email}</span>
+                </span>
+                <span className="text-xs text-muted">diminta {formatWib(item.requested_at)}</span>
+            </div>
+            {mode === 'idle' ? (
+                <div className="flex flex-wrap gap-2">
+                    <button type="button" className={secondaryButton} onClick={() => setMode('process')}>
+                        Anonimkan…
+                    </button>
+                    <button type="button" className={secondaryButton} onClick={() => setMode('reject')}>
+                        Tolak…
+                    </button>
+                </div>
+            ) : null}
+            {mode === 'process' ? (
+                <form
+                    className="flex flex-wrap items-end gap-2"
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        processForm.post(`/admin/akses/penghapusan/${item.id}/proses`, { preserveScroll: true, onSuccess: () => setMode('idle') });
+                    }}
+                >
+                    <Field
+                        id={`del-code-${item.id}`}
+                        label="Kode MFA Anda"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        required
+                        value={processForm.data.code}
+                        onChange={(e) => processForm.setData('code', e.target.value)}
+                        error={processForm.errors.code}
+                    />
+                    <button type="submit" className={primaryButton} disabled={processForm.processing}>
+                        Konfirmasi anonimisasi
+                    </button>
+                    <button type="button" className={secondaryButton} onClick={() => setMode('idle')}>
+                        Batal
+                    </button>
+                </form>
+            ) : null}
+            {mode === 'reject' ? (
+                <form
+                    className="flex flex-wrap items-end gap-2"
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        router.post(`/admin/akses/penghapusan/${item.id}/tolak`, { reason_code: reason }, { preserveScroll: true, onSuccess: () => setMode('idle') });
+                    }}
+                >
+                    <div className="grid gap-1.5">
+                        <label htmlFor={`del-reason-${item.id}`} className="text-[13px] font-bold">
+                            Alasan
+                        </label>
+                        <select id={`del-reason-${item.id}`} className={selectClass} value={reason} onChange={(e) => setReason(e.target.value)}>
+                            {Object.entries(reasons).map(([k, v]) => (
+                                <option key={k} value={k}>
+                                    {v}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                    <button type="submit" className={primaryButton}>
+                        Tolak permintaan
+                    </button>
+                    <button type="button" className={secondaryButton} onClick={() => setMode('idle')}>
+                        Batal
+                    </button>
+                </form>
+            ) : null}
+        </li>
     );
 }
 
