@@ -24,9 +24,10 @@ final class CancelRegistration
         private OutboxWriter $outbox,
     ) {}
 
-    public function __invoke(string $registrationId): Registration
+    /** @param  bool  $byStaff  pembatalan oleh program manager (beralasan, diaudit) tidak terikat batas waktu peserta */
+    public function __invoke(string $registrationId, bool $byStaff = false): Registration
     {
-        return LabLock::forRegistration($registrationId, function (Lab $lab, Registration $reg) {
+        return LabLock::forRegistration($registrationId, function (Lab $lab, Registration $reg) use ($byStaff) {
             if ($reg->status === Registration::CANCELLED) {
                 return $reg;
             }
@@ -35,7 +36,9 @@ final class CancelRegistration
                 throw ApiException::stateConflict('Registrasi dengan status ini tidak dapat dibatalkan.');
             }
 
-            $this->assertBeforeCutoff($reg);
+            if (! $byStaff) {
+                $this->assertBeforeCutoff($reg);
+            }
 
             $wasConfirmed = $reg->status === Registration::CONFIRMED;
 

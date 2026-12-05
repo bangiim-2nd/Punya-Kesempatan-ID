@@ -1,11 +1,16 @@
 import AdminLayout from '@/Components/AdminLayout';
-import { Card, EmptyState, formatWib, selectClass } from '@/Components/ui';
+import { Card, EmptyState, formatWib, primaryButton, secondaryButton, selectClass } from '@/Components/ui';
 import { router } from '@inertiajs/react';
+import { useState } from 'react';
 
+type Row = { id: string; name: string; email: string; lab: string; status: string; waitlist_position: number | null; created_at: string | null };
 type Props = {
     programs: { id: string; title: string; labs: { id: string; title: string }[] }[];
     filters: { program: string; lab: string | null; status: string | null };
-    rows: { id: string; name: string; email: string; lab: string; status: string; created_at: string | null }[];
+    programPublished: boolean;
+    cancelReasons: Record<string, string>;
+    waitlistByLab: Record<string, number>;
+    rows: Row[];
 };
 
 const STATUS: Record<string, string> = {
@@ -16,8 +21,8 @@ const STATUS: Record<string, string> = {
     expired: 'Kedaluwarsa',
 };
 
-/** Daftar registrasi (§14). Email disamarkan; tanpa ekspor di halaman ini. */
-export default function Registrations({ programs, filters, rows }: Props) {
+/** Registrasi (§14): filter, waitlist, pembatalan beralasan, ekspor terbatas tanpa email. */
+export default function Registrations({ programs, filters, programPublished, cancelReasons, waitlistByLab, rows }: Props) {
     const program = programs.find((p) => p.id === filters.program) ?? programs[0];
 
     function apply(next: Partial<Props['filters']>) {
@@ -58,6 +63,33 @@ export default function Registrations({ programs, filters, rows }: Props) {
                     </Select>
                 </div>
             </Card>
+            <Card>
+                <div className="flex flex-wrap items-center gap-2">
+                    <a
+                        href={`/admin/registrasi/ekspor?${new URLSearchParams(Object.fromEntries(Object.entries(filters).filter(([, v]) => v)) as Record<string, string>).toString()}`}
+                        className={secondaryButton}
+                    >
+                        Ekspor CSV (tanpa email)
+                    </a>
+                    {program?.labs
+                        .filter((l) => (waitlistByLab[l.id] ?? 0) > 0)
+                        .map((l) => (
+                            <button
+                                key={l.id}
+                                type="button"
+                                className={secondaryButton}
+                                disabled={!programPublished}
+                                onClick={() => router.post(`/admin/lab/${l.id}/promosi`, {}, { preserveScroll: true })}
+                            >
+                                Promosikan daftar tunggu {l.title} ({waitlistByLab[l.id]})
+                            </button>
+                        ))}
+                </div>
+                <p className="text-xs text-muted">
+                    Ekspor untuk keperluan operasional (mis. daftar hadir), tercatat di jejak audit. Promosi mengikuti urutan daftar tunggu dan
+                    kapasitas lab.
+                </p>
+            </Card>
             <Card title={`Registrasi (${rows.length})`}>
                 {rows.length === 0 ? (
                     <EmptyState>Tidak ada registrasi untuk filter ini.</EmptyState>
@@ -70,18 +102,13 @@ export default function Registrations({ programs, filters, rows }: Props) {
                                     <th scope="col" className="py-2 pr-3">Email</th>
                                     <th scope="col" className="py-2 pr-3">Lab</th>
                                     <th scope="col" className="py-2 pr-3">Status</th>
-                                    <th scope="col" className="py-2">Terdaftar</th>
+                                    <th scope="col" className="py-2 pr-3">Terdaftar</th>
+                                    <th scope="col" className="py-2">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {rows.map((r) => (
-                                    <tr key={r.id} className="border-b border-line last:border-0">
-                                        <td className="py-2 pr-3 font-bold">{r.name}</td>
-                                        <td className="py-2 pr-3 text-muted">{r.email}</td>
-                                        <td className="py-2 pr-3">{r.lab}</td>
-                                        <td className="py-2 pr-3">{STATUS[r.status] ?? r.status}</td>
-                                        <td className="py-2">{formatWib(r.created_at)}</td>
-                                    </tr>
+                                    <RegistrationRow key={r.id} row={r} reasons={cancelReasons} />
                                 ))}
                             </tbody>
                         </table>
@@ -89,6 +116,60 @@ export default function Registrations({ programs, filters, rows }: Props) {
                 )}
             </Card>
         </AdminLayout>
+    );
+}
+
+function RegistrationRow({ row: r, reasons }: { row: Row; reasons: Record<string, string> }) {
+    const [open, setOpen] = useState(false);
+    const [reason, setReason] = useState(Object.keys(reasons)[0] ?? '');
+    const cancellable = ['confirmed', 'waitlisted', 'pending_verification'].includes(r.status);
+
+    return (
+        <tr className="border-b border-line align-top last:border-0">
+            <td className="py-2 pr-3 font-bold">{r.name}</td>
+            <td className="py-2 pr-3 text-muted">{r.email}</td>
+            <td className="py-2 pr-3">{r.lab}</td>
+            <td className="py-2 pr-3">
+                {STATUS[r.status] ?? r.status}
+                {r.waitlist_position ? <span className="text-muted"> · urutan {r.waitlist_position}</span> : null}
+            </td>
+            <td className="py-2 pr-3">{formatWib(r.created_at)}</td>
+            <td className="py-2">
+                {cancellable && !open ? (
+                    <button type="button" className="text-sm font-bold text-deep underline" onClick={() => setOpen(true)}>
+                        Batalkan…
+                    </button>
+                ) : null}
+                {open ? (
+                    <form
+                        className="grid min-w-48 gap-1.5"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            router.post(`/admin/registrasi/${r.id}/batal`, { reason_code: reason }, { preserveScroll: true, onSuccess: () => setOpen(false) });
+                        }}
+                    >
+                        <label htmlFor={`reason-${r.id}`} className="text-xs font-bold">
+                            Alasan
+                        </label>
+                        <select id={`reason-${r.id}`} className={selectClass} value={reason} onChange={(e) => setReason(e.target.value)}>
+                            {Object.entries(reasons).map(([k, v]) => (
+                                <option key={k} value={k}>
+                                    {v}
+                                </option>
+                            ))}
+                        </select>
+                        <div className="flex gap-2">
+                            <button type="submit" className={primaryButton}>
+                                Batalkan
+                            </button>
+                            <button type="button" className={secondaryButton} onClick={() => setOpen(false)}>
+                                Tutup
+                            </button>
+                        </div>
+                    </form>
+                ) : null}
+            </td>
+        </tr>
     );
 }
 

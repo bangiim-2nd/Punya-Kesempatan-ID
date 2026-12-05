@@ -46,6 +46,9 @@ Route::prefix('admin')->name('admin.')->middleware(AdminSecurityHeaders::class)-
         Route::put('program/{id}', [ProgramAdminController::class, 'updateProgram']);
         Route::put('lab/{id}', [ProgramAdminController::class, 'updateLab']);
         Route::get('registrasi', [RegistrationAdminController::class, 'index'])->name('registrations');
+        Route::get('registrasi/ekspor', [RegistrationAdminController::class, 'export'])->middleware('throttle:10,1')->name('registrations.export');
+        Route::post('registrasi/{id}/batal', [RegistrationAdminController::class, 'cancel'])->middleware('throttle:60,1');
+        Route::post('lab/{id}/promosi', [RegistrationAdminController::class, 'promote'])->middleware('throttle:30,1');
         Route::get('tindak-lanjut', [FollowUpAdminController::class, 'index'])->name('followups');
         Route::put('tindak-lanjut/{id}/pic', [FollowUpAdminController::class, 'assign'])->middleware('throttle:120,1');
 
