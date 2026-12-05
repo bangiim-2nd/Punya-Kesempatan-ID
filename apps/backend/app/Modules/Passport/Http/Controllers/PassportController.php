@@ -79,6 +79,7 @@ class PassportController extends Controller
                 'title' => $passport->registration->program->title,
                 'starts_at' => $passport->registration->program->starts_at?->toIso8601ZuluString(),
             ],
+            'registration_id' => $passport->registration_id,
             'lab' => ['code' => $passport->registration->lab->code, 'title' => $passport->registration->lab->title],
             'selected_path' => $passport->selected_path,
             'path_updated_at' => $passport->path_updated_at?->toIso8601ZuluString(),

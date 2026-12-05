@@ -7,7 +7,7 @@ import { AuthLoading, AuthUnavailable } from "@/components/auth/AuthUnavailable"
 import { Icon } from "@/components/icons";
 import { NoPassport, PATH_LABEL, ProgressCard } from "@/components/passport/PassportParts";
 import { Eyebrow } from "@/components/site/SectionHead";
-import { getMyPassport, type PassportView } from "@/lib/bff/server-session";
+import { getCheckIn, getMyPassport, type PassportView } from "@/lib/bff/server-session";
 import { formatDate, formatTime } from "@/lib/format";
 
 /** Halaman pribadi: noindex (+ no-store dari next.config.ts untuk /buka-jalan/paspor/**). */
@@ -30,15 +30,17 @@ async function Content() {
   await connection(); // di luar try: halaman per-request, tidak pernah ter-cache statis
 
   let result;
+  let checkedIn = false;
   try {
     result = await getMyPassport();
+    if (result.state === "ok") checkedIn = Boolean((await getCheckIn(result.passport.registration_id))?.submitted_at);
   } catch {
     return <AuthUnavailable retryHref={SELF} />;
   }
   if (result.state === "anon") redirect(`/masuk?next=${SELF}`);
   if (result.state === "none") return <NoPassport />;
 
-  return <Home passport={result.passport} />;
+  return <Home passport={result.passport} checkedIn={checkedIn} />;
 }
 
 const QUICK = [
@@ -47,7 +49,7 @@ const QUICK = [
   { path: "business", icon: "bulb", tone: "bg-[#e3f3e9] text-green", hint: "Ide & karya" },
 ] as const;
 
-function Home({ passport }: { passport: PassportView }) {
+function Home({ passport, checkedIn }: { passport: PassportView; checkedIn: boolean }) {
   return (
     <div className="grid gap-5">
       <section className="grid gap-5 lg:grid-cols-[1.1fr_.9fr] lg:items-center">
@@ -90,6 +92,20 @@ function Home({ passport }: { passport: PassportView }) {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section aria-labelledby="checkin-card-title" className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-line bg-paper p-5">
+        <div>
+          <h2 id="checkin-card-title" className="font-display text-lg font-bold">Opportunity Check-In</h2>
+          <p className="text-sm text-muted">
+            {checkedIn
+              ? "Terima kasih, jawabanmu sudah kami terima. Kamu bisa memperbaruinya kapan saja."
+              : "Opsional · ±2 menit. Ceritakan kesempatan dan dukungan yang kamu butuhkan."}
+          </p>
+        </div>
+        <Link href={`${SELF}/check-in`} className="text-sm font-bold text-deep underline">
+          {checkedIn ? "Lihat jawaban →" : "Isi check-in →"}
+        </Link>
       </section>
 
       <div className="grid gap-3 lg:grid-cols-2">

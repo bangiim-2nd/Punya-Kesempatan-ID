@@ -10,13 +10,18 @@ type Props = {
     config: { min_cell: number; vop_window_days: number; first_step_days: number };
     has_demo: boolean;
     monthly_cutoff: boolean;
+    snapshot: {
+        version: string;
+        respondents: number | null;
+        questions: { key: string; label: string; options: { code: string; label: string; value: number | null }[] }[];
+    };
 };
 
 /**
  * Laporan KPI pilot & VOP (§15). Hanya agregat. Sel di bawah ambang publikasi ditampilkan
  * sebagai "<n" — tidak ada drill-down per orang atau kelompok kecil.
  */
-export default function Reports({ programs, filters, report, config, has_demo, monthly_cutoff }: Props) {
+export default function Reports({ programs, filters, report, config, has_demo, monthly_cutoff, snapshot }: Props) {
     const hidden = `<${report.min_cell}`;
 
     function apply(next: Partial<Props['filters']>) {
@@ -97,6 +102,28 @@ export default function Reports({ programs, filters, report, config, has_demo, m
                             ))}
                         </tbody>
                     </table>
+                </div>
+            </Card>
+
+            <Card title="Opportunity Snapshot (Check-In sukarela)">
+                <p className="text-sm text-muted">
+                    Responden: <b>{snapshot.respondents ?? hidden}</b> · versi {snapshot.version}. Hanya jumlah per pilihan; jawaban teks peserta tidak
+                    ditampilkan. Untuk evaluasi kebutuhan layanan, bukan gambaran seluruh generasi.
+                </p>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    {snapshot.questions.map((q) => (
+                        <div key={q.key} className="min-w-0">
+                            <h3 className="mb-2 text-sm font-extrabold">{q.label}</h3>
+                            <ul className="grid gap-1 text-sm">
+                                {q.options.map((o) => (
+                                    <li key={o.code} className="flex justify-between gap-3 border-b border-line py-1 last:border-0">
+                                        <span>{o.label}</span>
+                                        <span className="tabular-nums">{o.value ?? hidden}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    ))}
                 </div>
             </Card>
 

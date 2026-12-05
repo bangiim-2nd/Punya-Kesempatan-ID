@@ -26,6 +26,16 @@ test("journey DoD §21: publik → registrasi → paspor → Connect → rencana
     await registerParticipant(page, name, email);
   });
 
+  await test.step("Opportunity Check-In sukarela (asesmen)", async () => {
+    await page.goto("/buka-jalan/paspor/check-in");
+    await page.locator("input[name=opportunity][value=skill]").check();
+    await page.locator("input[name=barrier][value=informasi]").check();
+    await page.getByLabel("Mentor atau konsultasi").check();
+    await page.getByLabel("Kelas atau pelatihan").check();
+    await page.getByRole("button", { name: "Kirim check-in" }).click();
+    await expect(page.getByText("Jawabanmu tersimpan")).toBeVisible();
+  });
+
   await test.step("paspor: pilih jalur → stempel Explore", async () => {
     await page.goto("/buka-jalan/paspor/misi");
     await page.locator("input[name=selected_path][value=skill]").check();

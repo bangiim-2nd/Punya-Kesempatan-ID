@@ -3,6 +3,7 @@
 namespace App\Modules\Reporting;
 
 use App\Modules\Catalog\Models\Program;
+use App\Modules\Participation\Support\CheckInSchema;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -90,6 +91,43 @@ final class KpiReport
         $out['vop'] = $ids($attended()->whereExists($done($vopEnd, true)));
 
         return $out;
+    }
+
+    /**
+     * Opportunity Snapshot (D2 §A): hitungan mentah per pilihan Check-In untuk program terpilih,
+     * kiriman pertama ≤ cut-off. Teks bebas TIDAK pernah diagregasi. Supresi di controller.
+     *
+     * @param  iterable<Program>  $programs
+     * @return array{respondents: int, per_program: list<int>, questions: array<string, array<string, int>>}
+     */
+    public function snapshot(iterable $programs, CarbonImmutable $cutoff): array
+    {
+        $questions = CheckInSchema::aggregatable();
+        $counts = array_map(fn ($q) => array_fill_keys(array_keys($q['options']), 0), $questions);
+        $respondents = 0;
+        $perProgram = [];
+
+        foreach ($programs as $program) {
+            $rows = DB::table('assessments as s')->join('registrations as r', 'r.id', '=', 's.registration_id')
+                ->where('r.program_id', $program->id)
+                ->where('s.schema_version', CheckInSchema::VERSION)
+                ->where('s.submitted_at', '<=', $cutoff)
+                ->pluck('s.answers_json');
+            $perProgram[] = $rows->count();
+            foreach ($rows as $json) {
+                $answers = json_decode($json, true) ?: [];
+                $respondents++;
+                foreach ($questions as $key => $q) {
+                    foreach ((array) ($answers[$key] ?? []) as $value) {
+                        if (isset($counts[$key][$value])) {
+                            $counts[$key][$value]++;
+                        }
+                    }
+                }
+            }
+        }
+
+        return ['respondents' => $respondents, 'per_program' => $perProgram, 'questions' => $counts];
     }
 
     /** Ambang publikasi: sel 1..min-1 disembunyikan (null). Nol tetap nol. */

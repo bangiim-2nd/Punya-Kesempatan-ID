@@ -52,6 +52,8 @@ keyboard, reduced motion). Berjalan di lokal/staging dengan akun fiktif `@exampl
 pnpm --filter e2e install-browsers   # sekali: unduh Chromium
 pnpm web:build                       # portal diuji dalam mode produksi (CSP di-enforce)
 pnpm e2e                             # menyalakan php artisan serve + next start bila belum jalan
+# Catatan: bila `pnpm web:dev` sedang jalan di :3000, E2E memakai dev server itu (CSP hanya Report-Only).
+# Hentikan dev server agar E2E menguji build produksi dengan CSP di-enforce.
 pnpm e2e:a11y                        # hanya aksesibilitas
 ```
 `globalSetup` menjalankan `php artisan e2e:prepare` (ditolak di luar local/testing): membuka pendaftaran

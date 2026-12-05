@@ -109,6 +109,7 @@ export type PassportMission = {
 
 export type PassportView = {
   id: string;
+  registration_id: string;
   program: { slug: string; title: string; starts_at: string | null };
   lab: { code: string; title: string };
   selected_path: PassportPath | null;
@@ -187,4 +188,24 @@ export function getActionPlans(passportId: string): Promise<ActionPlanView[] | n
 /** Checkpoint D+7/30/90. */
 export function getFollowUps(passportId: string): Promise<FollowUpView[] | null> {
   return getOwned<FollowUpView[]>(`me/passports/${passportId}/follow-ups`);
+}
+
+export type CheckInQuestion = {
+  label: string;
+  type: "single" | "multi" | "text";
+  required: boolean;
+  options?: Record<string, string>;
+  max?: number;
+};
+
+export type CheckInView = {
+  schema: { version: string; questions: Record<string, CheckInQuestion> };
+  answers: Record<string, string | string[] | null> | null;
+  submitted_at: string | null;
+  updated_at: string | null;
+};
+
+/** Opportunity Check-In (asesmen sukarela) untuk registrasi milik pengguna. */
+export function getCheckIn(registrationId: string): Promise<CheckInView | null> {
+  return getOwned<CheckInView>(`me/registrations/${registrationId}/assessment`);
 }

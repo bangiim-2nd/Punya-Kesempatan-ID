@@ -7,6 +7,7 @@ use App\Modules\Identity\Http\Controllers\AuthController;
 use App\Modules\Identity\Http\Controllers\MeController;
 use App\Modules\Identity\Http\Middleware\VerifyBffRequest;
 use App\Modules\Opportunity\Http\Controllers\OpportunityController;
+use App\Modules\Participation\Http\Controllers\AssessmentController;
 use App\Modules\Passport\Http\Controllers\PassportController;
 use App\Modules\Registration\Http\Controllers\RegistrationController;
 use Illuminate\Support\Facades\Route;
@@ -55,6 +56,10 @@ Route::middleware([VerifyBffRequest::class, 'auth:participant'])->prefix('me')->
     Route::get('registrations', [RegistrationController::class, 'index']);
     Route::post('registrations/{id}/cancel', [RegistrationController::class, 'cancel'])->middleware('idempotency:required');
     Route::get('registrations/{id}/joining-info', [RegistrationController::class, 'joiningInfo']);
+
+    // Opportunity Check-In — asesmen sukarela (D2 §A, §12).
+    Route::get('registrations/{id}/assessment', [AssessmentController::class, 'show']);
+    Route::post('registrations/{id}/assessments', [AssessmentController::class, 'store'])->middleware(['idempotency', 'throttle:20,1']);
 
     // Digital Passport (E05). Tidak ada endpoint stempel — stempel hanya dari domain event (AC07).
     Route::get('passports', [PassportController::class, 'index']);

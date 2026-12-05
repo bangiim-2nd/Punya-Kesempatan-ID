@@ -4,6 +4,7 @@ namespace App\Modules\Admin\Http\Controllers;
 
 use App\Modules\Admin\Support\StaffScope;
 use App\Modules\Catalog\Models\Program;
+use App\Modules\Participation\Support\CheckInSchema;
 use App\Modules\Reporting\KpiReport;
 use App\Support\Audit\AuditLogger;
 use Carbon\CarbonImmutable;
@@ -39,6 +40,7 @@ class ReportAdminController extends Controller
             'filters' => ['program' => $request->query('program', 'all'), 'cutoff' => $cutoff->setTimezone('Asia/Jakarta')->toDateString()],
             'report' => $this->rows($report, $selected, $cutoff),
             'monthly_cutoff' => $monthly,
+            'snapshot' => $this->snapshot($report, $selected, $cutoff),
             'config' => [
                 'min_cell' => (int) config('bukajalan.reporting.min_cell'),
                 'vop_window_days' => (int) config('bukajalan.reporting.vop_window_days'),
@@ -104,6 +106,49 @@ class ReportAdminController extends Controller
         }
 
         return [$programs, $selected, $cutoff, ! $operational];
+    }
+
+    /**
+     * Opportunity Snapshot ter-supresi: responden < min → seluruh snapshot disembunyikan;
+     * sel 1..min-1 disembunyikan; untuk pilihan tunggal, bila hanya satu sel kecil maka sel
+     * terkecil berikutnya ikut disembunyikan (total − sisa tidak dapat membukanya); agregat
+     * beberapa program disembunyikan bila tepat satu program memiliki responden kecil.
+     */
+    private function snapshot(KpiReport $report, Collection $selected, CarbonImmutable $cutoff): array
+    {
+        $raw = $report->snapshot($selected, $cutoff);
+        $min = (int) config('bukajalan.reporting.min_cell');
+        $small = fn (int $n): bool => $n > 0 && $n < $min;
+        $hiddenAll = $raw['respondents'] < $min
+            || ($selected->count() > 1 && collect($raw['per_program'])->filter($small)->count() === 1);
+
+        $questions = [];
+        foreach (CheckInSchema::aggregatable() as $key => $q) {
+            $counts = $raw['questions'][$key];
+            $hidden = array_keys(array_filter($counts, $small));
+            if ($q['type'] === 'single' && count($hidden) === 1) {
+                $candidates = array_filter($counts, fn ($n, $k) => $n >= $min && ! in_array($k, $hidden, true), ARRAY_FILTER_USE_BOTH);
+                asort($candidates);
+                if ($candidates !== []) {
+                    $hidden[] = array_key_first($candidates);
+                }
+            }
+            $questions[] = [
+                'key' => $key,
+                'label' => $q['label'],
+                'options' => collect($q['options'])->map(fn ($label, $code) => [
+                    'code' => $code,
+                    'label' => $label,
+                    'value' => $hiddenAll || in_array($code, $hidden, true) ? null : $counts[$code],
+                ])->values()->all(),
+            ];
+        }
+
+        return [
+            'version' => CheckInSchema::VERSION,
+            'respondents' => $hiddenAll ? null : $raw['respondents'],
+            'questions' => $questions,
+        ];
     }
 
     /**

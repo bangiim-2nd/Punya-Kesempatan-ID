@@ -40,7 +40,7 @@ test("paspor peserta di semua viewport", async ({ page }) => {
   await registerParticipant(page, `Peserta A11y ${run}`, `a11y.${run}@example.test`);
   for (const vp of VIEWPORTS) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
-    for (const path of ["/buka-jalan/paspor", "/buka-jalan/paspor/misi", "/buka-jalan/paspor/peluang", "/buka-jalan/paspor/tindak-lanjut", "/buka-jalan/paspor/saya"]) {
+    for (const path of ["/buka-jalan/paspor", "/buka-jalan/paspor/misi", "/buka-jalan/paspor/peluang", "/buka-jalan/paspor/tindak-lanjut", "/buka-jalan/paspor/saya", "/buka-jalan/paspor/check-in"]) {
       await page.goto(path);
       await audit(page, `${path} @${vp.name}`);
     }

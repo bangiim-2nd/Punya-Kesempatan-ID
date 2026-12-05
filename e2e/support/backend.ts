@@ -17,7 +17,9 @@ export function latestLink(email: string, path: string): string {
   const at = Math.max(log.lastIndexOf(`To: ${email}`), log.lastIndexOf(`<${email}>`));
   if (at < 0) throw new Error(`Tidak ada email untuk ${email} di mail-dev.log`);
   const escaped = path.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-  const match = log.slice(at).match(new RegExp(`https?://[^\\s"<>]*${escaped}#t=[A-Za-z0-9]{64}`));
+  // Bagian HTML email ber-encoding quoted-printable ("=3D", soft break "=\n") → dekode dulu.
+  const body = log.slice(at).replace(/=\r?\n/g, "").replace(/=3D/g, "=");
+  const match = body.match(new RegExp(`https?://[^\\s"<>]*${escaped}#t=[A-Za-z0-9]{64}(?![A-Za-z0-9])`));
   if (!match) throw new Error(`Tautan ${path} untuk ${email} tidak ditemukan`);
   return match[0];
 }
