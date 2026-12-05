@@ -30,6 +30,6 @@
 - **Audit:** `pii.viewed` (view + jumlah baris) setiap kali roster, antrean review, atau daftar registrasi dibuka; `lab.updated`, `program.updated` (per field), ditambah audit bawaan action (`attendance.recorded`, `progress.{keputusan}`).
 
 ## Pertanyaan terbuka
-- Reset MFA staf yang kehilangan ponsel dan kode pemulihan: prosedur break-glass oleh dua super admin + audit (E07-b/E08).
+- ~~Reset MFA staf yang kehilangan ponsel dan kode pemulihan~~ → diputuskan di ADR-016 (step-up super admin + audit; aturan empat mata menyusul).
 - Durasi session staf (saat ini 120 menit, idle) dan re-autentikasi untuk aksi sensitif (ekspor).
 - WebAuthn/passkey sebagai opsi MFA tambahan (pasca-pilot).

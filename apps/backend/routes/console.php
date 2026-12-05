@@ -1,18 +1,14 @@
 <?php
 
-use App\Models\User;
+use App\Modules\Admin\Actions\AssignStaffRole;
 use App\Modules\FollowUp\Actions\ScheduleFollowUps;
 use App\Modules\FollowUp\Actions\SendFollowUpReminders;
-use App\Modules\Identity\Models\RoleAssignment;
 use App\Modules\Notification\Services\OutboxDispatcher;
-use App\Modules\Notification\Services\OutboxWriter;
 use App\Modules\Registration\Actions\ExpirePendingRegistrations;
-use App\Support\Audit\AuditLogger;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
-use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /*
 | Scheduler wajib berjalan tiap menit di server (Blueprint §17):
@@ -53,25 +49,17 @@ Artisan::command('followups:remind', function (SendFollowUpReminders $remind) {
 | Perubahan role berikutnya lewat Admin "Access & Privacy" (diaudit).
 */
 Artisan::command('staff:invite {email} {name} {role} {scope_type=global} {scope_id?}', function (string $email, string $name, string $role, string $scope_type, ?string $scope_id = null) {
-    $user = User::query()->where('normalized_email', User::normalizeEmail($email))->first();
-    if ($user === null) {
-        $user = new User(['name' => $name, 'email' => $email]);
-        $user->forceFill(['status' => 'active'])->save();
-    }
-
     try {
-        $assignment = RoleAssignment::query()->firstOrCreate([
-            'user_id' => $user->id, 'role' => $role, 'scope_type' => $scope_type, 'scope_id' => $scope_type === 'global' ? null : $scope_id,
-        ]);
-    } catch (QueryException) {
-        $this->error('Kombinasi role/scope tidak sah (lihat ADR-009).');
+        $result = app(AssignStaffRole::class)(null, $email, $name, $role, $scope_type, $scope_id);
+    } catch (ValidationException $e) {
+        $this->error(collect($e->errors())->flatten()->first() ?? 'Kombinasi role/scope tidak sah (lihat ADR-009).');
 
         return 1;
     }
 
-    app(AuditLogger::class)->record(null, 'role.assigned', 'role_assignment', $assignment->id, ['role' => $role, 'scope_type' => $scope_type]);
-    app(OutboxWriter::class)->enqueue($user, 'staff.invite', 'staff.invite:'.$user->id.':'.Str::ulid());
-    $this->info("Undangan staf diantrekan ({$role}/{$scope_type}). Jalankan outbox:dispatch untuk mengirim.");
+    $this->info($result['invited']
+        ? "Undangan staf diantrekan ({$role}/{$scope_type}). Jalankan outbox:dispatch untuk mengirim."
+        : "Role {$role}/{$scope_type} diberikan ke staf yang sudah bersandi (tanpa undangan baru).");
 
     return 0;
 })->purpose('Undang staf Admin Center dengan role ter-scope');

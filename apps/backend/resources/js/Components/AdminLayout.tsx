@@ -9,7 +9,10 @@ const NAV: { href: string; label: string; roles?: string[] }[] = [
     { href: '/admin/review', label: 'Review', roles: ['follow_up_officer'] },
     { href: '/admin/program', label: 'Program & Lab', roles: ['program_manager'] },
     { href: '/admin/registrasi', label: 'Registrasi', roles: ['program_manager'] },
+    { href: '/admin/peluang', label: 'Peluang', roles: ['content_editor', 'program_manager'] },
+    { href: '/admin/isu', label: 'Isu & Tindakan', roles: ['program_manager', 'follow_up_officer', 'facilitator'] },
     { href: '/admin/laporan', label: 'Laporan KPI/VOP', roles: ['program_manager', 'research_viewer', 'super_admin'] },
+    { href: '/admin/akses', label: 'Akses & Privasi', roles: ['super_admin'] },
 ];
 
 const ROLE_LABEL: Record<string, string> = {

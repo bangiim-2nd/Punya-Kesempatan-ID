@@ -1,8 +1,11 @@
 <?php
 
+use App\Modules\Admin\Http\Controllers\AccessAdminController;
 use App\Modules\Admin\Http\Controllers\AdminAuthController;
 use App\Modules\Admin\Http\Controllers\AttendanceAdminController;
 use App\Modules\Admin\Http\Controllers\DashboardController;
+use App\Modules\Admin\Http\Controllers\IssueAdminController;
+use App\Modules\Admin\Http\Controllers\OpportunityAdminController;
 use App\Modules\Admin\Http\Controllers\ProgramAdminController;
 use App\Modules\Admin\Http\Controllers\RegistrationAdminController;
 use App\Modules\Admin\Http\Controllers\ReportAdminController;
@@ -45,5 +48,18 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // Laporan KPI/VOP (E07-c) — agregat saja; ekspor diaudit & dibatasi.
         Route::get('laporan', [ReportAdminController::class, 'index'])->name('reports');
         Route::get('laporan/ekspor', [ReportAdminController::class, 'export'])->middleware('throttle:10,1')->name('reports.export');
+
+        // Opportunity Inventory, Issue & Action Log, Access & Privacy (E07-d).
+        Route::get('peluang', [OpportunityAdminController::class, 'index'])->name('opportunities');
+        Route::post('peluang', [OpportunityAdminController::class, 'store']);
+        Route::put('peluang/{id}', [OpportunityAdminController::class, 'update']);
+        Route::post('peluang/{id}/status', [OpportunityAdminController::class, 'transition']);
+        Route::get('isu', [IssueAdminController::class, 'index'])->name('issues');
+        Route::post('isu', [IssueAdminController::class, 'store']);
+        Route::put('isu/{id}', [IssueAdminController::class, 'update']);
+        Route::get('akses', [AccessAdminController::class, 'index'])->name('access');
+        Route::post('akses/role', [AccessAdminController::class, 'assign'])->middleware('throttle:30,1');
+        Route::delete('akses/role/{id}', [AccessAdminController::class, 'revoke']);
+        Route::post('akses/mfa-reset/{userId}', [AccessAdminController::class, 'resetMfa'])->middleware('throttle:10,1');
     });
 });
