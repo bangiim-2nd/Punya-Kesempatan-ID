@@ -23,6 +23,11 @@ class AdminSecurityHeaders
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'no-referrer');
 
+        // HSTS setelah domain & TLS final stabil (§16): BJ_HSTS=true, hanya lewat HTTPS.
+        if (config('bukajalan.hsts') && $request->isSecure()) {
+            $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        }
+
         if (app()->environment(['staging', 'production'])) {
             $response->headers->set('Content-Security-Policy', implode('; ', [
                 "default-src 'self'",

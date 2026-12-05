@@ -1,27 +1,12 @@
 import type { NextConfig } from "next";
 
-/** Header dasar untuk semua halaman (Blueprint v1.1 §16). */
-const securityHeaders = [
-  // CSP: mode Report-Only dulu (tidak memblokir) sampai nonce diterapkan di E05;
-  // naikkan ke Content-Security-Policy sebelum go-live. HSTS menunggu domain final.
-  {
-    key: "Content-Security-Policy-Report-Only",
-    value: "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
-  },
-  { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "X-Frame-Options", value: "DENY" },
-  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-];
+import { privateHeaders, securityHeaders } from "./src/lib/security-headers";
 
-/**
- * Halaman & endpoint pribadi: tidak di-cache dan tidak diindeks (§6, §13).
- * Dipasang di level config agar berlaku walau halaman belum ada (E03/E05).
- */
-const privateHeaders = [
-  { key: "Cache-Control", value: "no-store, max-age=0" },
-  { key: "X-Robots-Tag", value: "noindex, nofollow" },
-];
+/** Header keamanan (§16, ADR-017): CSP enforce di produksi, HSTS via BJ_HSTS=true. */
+const baseHeaders = securityHeaders({
+  production: process.env.NODE_ENV === "production",
+  hsts: process.env.BJ_HSTS === "true",
+});
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -42,7 +27,7 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      { source: "/:path*", headers: securityHeaders },
+      { source: "/:path*", headers: baseHeaders },
       { source: "/buka-jalan/paspor/:path*", headers: privateHeaders },
       { source: "/buka-jalan/paspor", headers: privateHeaders },
       { source: "/buka-jalan/:edition/konfirmasi", headers: privateHeaders },

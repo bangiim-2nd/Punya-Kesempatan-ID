@@ -1,5 +1,5 @@
 # CI Buka Jalan — Blueprint v1.1 §17: lint/typecheck → test → build.
-# Staging migration, smoke/E2E, approval & deploy ditambahkan di E08.
+# E08-a: audit dependensi Composer & pnpm (gagal bila ada advisory moderate ke atas).
 name: CI
 
 on:
@@ -62,6 +62,8 @@ jobs:
           path: ~/.cache/composer
           key: composer-${{ hashFiles('apps/backend/composer.lock') }}
       - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Audit dependensi (Composer)
+        run: composer audit --no-interaction
       - run: cp .env.example .env && php artisan key:generate
       - name: Lint (Pint)
         run: vendor/bin/pint --test
@@ -81,6 +83,8 @@ jobs:
           node-version: "24"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Audit dependensi (pnpm)
+        run: pnpm audit --audit-level=moderate
       - name: Lint
         run: pnpm --filter web lint
       - name: Typecheck

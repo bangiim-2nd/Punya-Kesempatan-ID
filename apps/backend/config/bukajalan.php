@@ -66,6 +66,9 @@ return [
         'checkpoint_days' => [7, 30, 90],
     ],
 
+    /* HSTS untuk Admin Center (portal: BJ_HSTS di apps/web). Aktifkan setelah domain & TLS final (§16, ADR-017). */
+    'hsts' => (bool) env('BJ_HSTS', false),
+
     /* Admin Center (ADR-014/016). */
     'admin' => [
         // Sesi staf absolut (selain idle SESSION_LIFETIME): login + MFA ulang setelah 8 jam.
