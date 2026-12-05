@@ -2,8 +2,14 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { Alert, type SharedProps } from './ui';
 
-/** Menu Admin Center (§14). Item ditambahkan seiring bagian E07-b/E07-c. */
-const NAV: { href: string; label: string }[] = [{ href: '/admin', label: 'Overview' }];
+/** Menu Admin Center (§14). Item tampil sesuai role; otorisasi tetap di server (deny by default). */
+const NAV: { href: string; label: string; roles?: string[] }[] = [
+    { href: '/admin', label: 'Overview' },
+    { href: '/admin/kehadiran', label: 'Kehadiran', roles: ['facilitator'] },
+    { href: '/admin/review', label: 'Review', roles: ['follow_up_officer'] },
+    { href: '/admin/program', label: 'Program & Lab', roles: ['program_manager'] },
+    { href: '/admin/registrasi', label: 'Registrasi', roles: ['program_manager'] },
+];
 
 const ROLE_LABEL: Record<string, string> = {
     facilitator: 'Fasilitator',
@@ -15,7 +21,7 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 export default function AdminLayout({ title, children }: { title: string; children: ReactNode }) {
-    const { staff, flash } = usePage<SharedProps>().props;
+    const { staff, flash, errors } = usePage<SharedProps & { errors: Record<string, string> }>().props;
     const path = typeof window === 'undefined' ? '' : window.location.pathname;
 
     return (
@@ -44,7 +50,7 @@ export default function AdminLayout({ title, children }: { title: string; childr
                 </div>
                 <nav aria-label="Menu admin" className="mx-auto w-[min(1200px,calc(100%-28px))]">
                     <ul className="flex flex-wrap gap-1 pb-2">
-                        {NAV.map((item) => (
+                        {NAV.filter((item) => !item.roles || staff?.roles.some((r) => item.roles?.includes(r.role))).map((item) => (
                             <li key={item.href}>
                                 <Link
                                     href={item.href}
@@ -62,6 +68,7 @@ export default function AdminLayout({ title, children }: { title: string; childr
                 <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
                 {flash.success ? <Alert tone="success">{flash.success}</Alert> : null}
                 {flash.error ? <Alert tone="error">{flash.error}</Alert> : null}
+                {errors.action ? <Alert tone="error">{errors.action}</Alert> : null}
                 {children}
             </main>
         </>

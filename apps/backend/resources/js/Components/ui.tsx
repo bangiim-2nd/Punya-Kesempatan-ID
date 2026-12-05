@@ -67,3 +67,31 @@ export function AuthCard({ title, children }: { title: string; children: ReactNo
         </main>
     );
 }
+
+/** Tanggal/jam dalam WIB untuk tampilan staf. */
+export function formatWib(iso: string | null): string {
+    if (!iso) return '—';
+    return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(iso)) + ' WIB';
+}
+
+/** ISO UTC → nilai input datetime-local dalam WIB. */
+export function toWibInput(iso: string | null): string {
+    if (!iso) return '';
+    const d = new Date(new Date(iso).getTime() + 7 * 3600 * 1000);
+    return d.toISOString().slice(0, 16);
+}
+
+export function Card({ children, title }: { children: ReactNode; title?: string }) {
+    return (
+        <section className="grid gap-3 rounded-[18px] border border-line bg-paper p-5">
+            {title ? <h2 className="text-lg font-extrabold">{title}</h2> : null}
+            {children}
+        </section>
+    );
+}
+
+export function EmptyState({ children }: { children: ReactNode }) {
+    return <p className="rounded-[12px] border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{children}</p>;
+}
+
+export const selectClass = 'min-h-[44px] rounded-[9px] border border-[#d9d9d6] bg-paper px-3 py-2';

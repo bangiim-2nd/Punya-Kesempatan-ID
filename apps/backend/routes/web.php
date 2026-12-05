@@ -1,7 +1,11 @@
 <?php
 
 use App\Modules\Admin\Http\Controllers\AdminAuthController;
+use App\Modules\Admin\Http\Controllers\AttendanceAdminController;
 use App\Modules\Admin\Http\Controllers\DashboardController;
+use App\Modules\Admin\Http\Controllers\ProgramAdminController;
+use App\Modules\Admin\Http\Controllers\RegistrationAdminController;
+use App\Modules\Admin\Http\Controllers\ReviewAdminController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -26,5 +30,15 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
     Route::middleware('staff')->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
+
+        // Operasi (E07-b) — otorisasi ter-scope di controller/action, mutasi diaudit.
+        Route::get('kehadiran', [AttendanceAdminController::class, 'index'])->name('attendance');
+        Route::post('kehadiran', [AttendanceAdminController::class, 'store'])->middleware('throttle:120,1');
+        Route::get('review', [ReviewAdminController::class, 'index'])->name('review');
+        Route::post('review', [ReviewAdminController::class, 'decide'])->middleware('throttle:120,1');
+        Route::get('program', [ProgramAdminController::class, 'index'])->name('programs');
+        Route::put('program/{id}', [ProgramAdminController::class, 'updateProgram']);
+        Route::put('lab/{id}', [ProgramAdminController::class, 'updateLab']);
+        Route::get('registrasi', [RegistrationAdminController::class, 'index'])->name('registrations');
     });
 });

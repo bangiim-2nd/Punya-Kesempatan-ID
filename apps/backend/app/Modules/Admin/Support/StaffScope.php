@@ -1,0 +1,48 @@
+<?php
+
+namespace App\Modules\Admin\Support;
+
+use App\Models\User;
+use App\Modules\Catalog\Models\Lab;
+use App\Modules\Catalog\Models\Program;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * Scope data staf (Blueprint §9: role + scope program/lab; deny by default).
+ * Super Admin TIDAK otomatis memperoleh scope operasional (akses data pribadi dibatasi).
+ */
+final class StaffScope
+{
+    /** Lab yang dapat diakses untuk sebuah role: assignment pada lab atau program induknya. */
+    public static function labs(User $user, string $role): Builder
+    {
+        $assignments = $user->roleAssignments()->where('role', $role)->get(['scope_type', 'scope_id']);
+        $labIds = $assignments->where('scope_type', 'lab')->pluck('scope_id')->all();
+        $programIds = $assignments->where('scope_type', 'program')->pluck('scope_id')->all();
+
+        return Lab::query()->where(fn (Builder $q) => $q
+            ->whereIn('id', $labIds ?: ['-'])
+            ->orWhereIn('program_id', $programIds ?: ['-']));
+    }
+
+    /** Program yang dapat dikelola untuk role ber-scope program. */
+    public static function programs(User $user, string $role): Builder
+    {
+        $programIds = $user->roleAssignments()->where('role', $role)->where('scope_type', 'program')->pluck('scope_id')->all();
+
+        return Program::query()->whereIn('id', $programIds ?: ['-']);
+    }
+
+    public static function hasAnyRole(User $user, array $roles): bool
+    {
+        return $user->roleAssignments()->whereIn('role', $roles)->exists();
+    }
+
+    /** a***@domain — cukup untuk identifikasi operasional tanpa membuka alamat lengkap. */
+    public static function maskEmail(string $email): string
+    {
+        [$local, $domain] = array_pad(explode('@', $email, 2), 2, '');
+
+        return mb_substr($local, 0, 1).'***@'.$domain;
+    }
+}

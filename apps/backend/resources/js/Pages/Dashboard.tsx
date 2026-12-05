@@ -6,8 +6,8 @@ export default function Dashboard() {
         <AdminLayout title="Overview">
             <section className="rounded-[18px] border border-line bg-paper p-5">
                 <p className="text-sm text-muted">
-                    Admin Center aktif. Menu operasi (Attendance, Review, Program &amp; Lab, Registrasi, Opportunity, Issue Log) dan laporan
-                    KPI/VOP sedang disiapkan.
+                    Admin Center aktif. Menu yang tampil mengikuti role dan scope Anda. Laporan KPI/VOP, Opportunity, Issue Log, dan
+                    Akses &amp; Privasi menyusul.
                 </p>
             </section>
         </AdminLayout>

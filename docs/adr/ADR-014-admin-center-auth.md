@@ -21,6 +21,14 @@
 - **Respons admin:** `Cache-Control: no-store`, `X-Robots-Tag: noindex`, `X-Frame-Options: DENY`, dan `<meta robots noindex>`.
 - **Data yang dibagikan ke semua halaman (Inertia shared props):** hanya nama staf + role ter-scope (tanpa email).
 
+## Operasi (E07-b)
+- **Scope:** menu tampil sesuai role, tetapi otorisasi tetap di server (`StaffScope` + action domain). Akses di luar scope ditolak: 403 untuk role yang tidak punya scope, 404 untuk program/lab milik orang lain. **Super admin tidak otomatis melihat data peserta**; akses operasional butuh role ber-scope.
+- **Kehadiran (fasilitator, scope lab):** roster berisi nama peserta terkonfirmasi saja, tanpa email/kontak. Status hadir/selesai/tidak hadir dicatat manual (login Zoom ≠ selesai). Connect hanya lewat konfirmasi eksplisit untuk peserta hadir/selesai, melalui `RecordAttendance` → `StampIssuer` (idempoten).
+- **Review (petugas tindak lanjut, scope program/lab):** antrean berisi laporan "selesai" terbaru pada rencana aktif. Keputusan "perlu revisi" wajib memakai kode alasan terstruktur, ditambah catatan opsional ≤240 karakter yang tampil ke peserta.
+- **Program & Lab (program manager, scope program):** status, jendela pendaftaran (input dibaca sebagai WIB, disimpan UTC), kapasitas ≥ jumlah terkonfirmasi (dicek di bawah lock). Lab `open` → `PromoteWaitlist` FIFO. Link Zoom wajib `https://`, disimpan terenkripsi, dirilis eksplisit, dan **tidak pernah** masuk audit (hanya nama field).
+- **Registrasi (program manager):** email disamarkan (`a***@domain`), maksimal 500 baris, tanpa ekspor (ekspor terbatas & beraudit di E07-c).
+- **Audit:** `pii.viewed` (view + jumlah baris) setiap kali roster, antrean review, atau daftar registrasi dibuka; `lab.updated`, `program.updated` (per field), ditambah audit bawaan action (`attendance.recorded`, `progress.{keputusan}`).
+
 ## Pertanyaan terbuka
 - Reset MFA staf yang kehilangan ponsel dan kode pemulihan: prosedur break-glass oleh dua super admin + audit (E07-b/E08).
 - Durasi session staf (saat ini 120 menit, idle) dan re-autentikasi untuk aksi sensitif (ekspor).
