@@ -2,6 +2,7 @@
 
 use App\Modules\Admin\Http\Controllers\AccessAdminController;
 use App\Modules\Admin\Http\Controllers\AdminAuthController;
+use App\Modules\Admin\Http\Controllers\AgendaAdminController;
 use App\Modules\Admin\Http\Controllers\AttendanceAdminController;
 use App\Modules\Admin\Http\Controllers\DashboardController;
 use App\Modules\Admin\Http\Controllers\FollowUpAdminController;
@@ -46,6 +47,9 @@ Route::prefix('admin')->name('admin.')->middleware(AdminSecurityHeaders::class)-
         Route::get('program', [ProgramAdminController::class, 'index'])->name('programs');
         Route::put('program/{id}', [ProgramAdminController::class, 'updateProgram']);
         Route::put('lab/{id}', [ProgramAdminController::class, 'updateLab']);
+        Route::post('program/{id}/agenda', [AgendaAdminController::class, 'store']);
+        Route::put('agenda/{id}', [AgendaAdminController::class, 'update']);
+        Route::delete('agenda/{id}', [AgendaAdminController::class, 'destroy']);
         Route::get('registrasi', [RegistrationAdminController::class, 'index'])->name('registrations');
         Route::get('paspor', [PassportAdminController::class, 'index'])->name('passports');
         Route::post('paspor/stempel/{id}/cabut', [PassportAdminController::class, 'revoke'])->middleware('throttle:60,1');

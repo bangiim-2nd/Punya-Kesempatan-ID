@@ -29,7 +29,8 @@ class ProgramAdminController extends Controller
 {
     public function index(Request $request): Response
     {
-        $programs = StaffScope::programs($request->user('staff'), 'program_manager')->with('labs')->orderBy('slug')->get();
+        $programs = StaffScope::programs($request->user('staff'), 'program_manager')
+            ->with(['labs', 'agendaItems' => fn ($q) => $q->orderBy('sort_order')->orderBy('starts_at')])->orderBy('slug')->get();
         abort_if($programs->isEmpty(), 403, 'Bukan program manager.');
 
         $counts = Registration::query()->whereIn('program_id', $programs->pluck('id'))
@@ -49,6 +50,15 @@ class ProgramAdminController extends Controller
                 'registration_state' => $p->registrationState(),
                 'joining_info_set' => filled($p->joining_info),
                 'joining_info_released_at' => $p->joining_info_released_at?->toIso8601ZuluString(),
+                'agenda' => $p->agendaItems->map(fn ($a) => [
+                    'id' => $a->id,
+                    'title' => $a->title,
+                    'description' => $a->description,
+                    'starts_at' => $a->starts_at?->toIso8601ZuluString(),
+                    'duration_minutes' => $a->duration_minutes,
+                    'confirmation_status' => $a->confirmation_status,
+                    'sort_order' => $a->sort_order,
+                ])->values(),
                 'labs' => $p->labs->sortBy('sort_order')->values()->map(fn (Lab $l) => [
                     'id' => $l->id,
                     'title' => $l->title,
