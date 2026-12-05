@@ -8,10 +8,15 @@ use App\Modules\FollowUp\Actions\ScheduleFollowUps;
 use App\Modules\FollowUp\Actions\SendFollowUpReminders;
 use App\Modules\Identity\Models\RoleAssignment;
 use App\Modules\Identity\Models\StaffMfa;
+use App\Modules\Identity\Services\SessionManager;
 use App\Modules\Notification\Services\OutboxDispatcher;
+use App\Modules\Passport\Models\Passport;
 use App\Modules\Registration\Actions\ExpirePendingRegistrations;
+use App\Modules\Registration\Models\Registration;
+use App\Support\Backup\BackupService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Validation\ValidationException;
@@ -74,6 +79,8 @@ Schedule::command('followups:schedule')->hourly()->withoutOverlapping();
 Schedule::command('followups:remind')->hourlyAt(5)->withoutOverlapping();
 Schedule::command('registrations:expire')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('outbox:dispatch')->everyMinute()->withoutOverlapping();
+Schedule::command('backup:run')->dailyAt('02:00')->timezone('Asia/Jakarta')->withoutOverlapping();
+Schedule::command('backup:verify')->weeklyOn(0, '04:00')->timezone('Asia/Jakarta')->withoutOverlapping();
 Schedule::command('identity:prune')->dailyAt('03:00')->timezone('Asia/Jakarta');
 Schedule::command('queue:prune-failed --hours=168')->daily();
 
@@ -157,3 +164,102 @@ Artisan::command('e2e:prepare {--password=E2eStafUji2026x} {--totp-secret=JBSWY3
 
     return 0;
 })->purpose('E2E lokal: buka program demo 00 + staf uji ber-MFA (local/testing saja)');
+
+/*
+| Backup & restore (E08-c, ADR-018, runbook docs/runbooks/backup-restore.md).
+*/
+Artisan::command('backup:key', function () {
+    $this->line('BJ_BACKUP_KEY='.BackupService::generateKey());
+    $this->warn('Simpan kunci ini di .env DAN di pengelola rahasia di luar server. Tanpa kunci, backup tidak dapat dipulihkan.');
+})->purpose('Buat kunci enkripsi backup baru (base64 32 byte)');
+
+Artisan::command('backup:run', function (BackupService $backups) {
+    $result = $backups->create();
+    $pruned = $backups->prune();
+    $this->info("Backup: {$result['manifest']['file']} ({$result['manifest']['bytes']} byte, sha256 {$result['manifest']['sha256']}). Dihapus (retensi): {$pruned}.");
+})->purpose('Backup database terenkripsi (harian) + hapus backup melewati retensi');
+
+Artisan::command('backup:verify', function (BackupService $backups) {
+    $result = $backups->verify();
+    if (! $result['ok']) {
+        $this->error('Uji restore GAGAL: jumlah baris berbeda pada '.implode(', ', array_keys($result['mismatches'])).'.');
+
+        return 1;
+    }
+    $this->info("Uji restore OK: {$result['backup']} dipulihkan & dicocokkan dalam {$result['seconds']} detik (target RTO 4 jam).");
+
+    return 0;
+})->purpose('Uji restore: backup → database sementara → cocokkan jumlah baris → hapus');
+
+Artisan::command('backup:restore {file} {--database= : database target (default: <db>_restore)} {--into-primary : pulihkan ke database utama} {--force}', function (BackupService $backups, string $file) {
+    $primary = config('database.connections.'.config('database.default').'.database');
+    $path = is_file($file) ? $file : rtrim((string) config('bukajalan.backup.path'), '/\\').DIRECTORY_SEPARATOR.basename($file);
+    if (! is_file($path)) {
+        $this->error('Berkas backup tidak ditemukan.');
+
+        return 1;
+    }
+
+    $target = $this->option('into-primary') ? $primary : ($this->option('database') ?: substr($primary, 0, 50).'_restore');
+    if ($target === $primary && ! ($this->option('into-primary') && $this->option('force'))) {
+        $this->error('Memulihkan ke database utama butuh --into-primary --force (aktifkan maintenance mode dulu; lihat runbook).');
+
+        return 1;
+    }
+
+    if ($target !== $primary) {
+        DB::statement("CREATE DATABASE IF NOT EXISTS `{$target}` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci");
+    }
+    $backups->restore($path, $target);
+    $this->info("Dipulihkan ke database `{$target}`.");
+
+    return 0;
+})->purpose('Pulihkan backup terenkripsi (default ke database terpisah, bukan utama)');
+
+/*
+| Load test (E08-d, docs/runbooks/load-test.md): peserta fiktif loadtest.N@example.test dengan
+| registrasi terkonfirmasi + paspor + sesi BFF. Hanya local/staging. Token sesi = rahasia →
+| berkas privat 0600; cabut dengan --revoke setelah pengujian.
+*/
+Artisan::command('loadtest:prepare {count=100} {--output=} {--revoke}', function (SessionManager $sessions) {
+    if (! app()->environment(['local', 'staging', 'testing'])) {
+        $this->error('loadtest:prepare tidak tersedia di production.');
+
+        return 1;
+    }
+
+    $users = User::query()->where('email', 'like', 'loadtest.%@example.test');
+    if ($this->option('revoke')) {
+        $n = DB::table('participant_sessions')->whereIn('user_id', $users->pluck('id'))->whereNull('revoked_at')->update(['revoked_at' => now()]);
+        $this->info("Sesi load test dicabut: {$n}.");
+
+        return 0;
+    }
+
+    $program = Program::query()->where('slug', '00')->firstOrFail();
+    $lab = Lab::query()->where('program_id', $program->id)->orderBy('sort_order')->firstOrFail();
+    $output = $this->option('output') ?: storage_path('app/private/loadtest-sessions.csv');
+    $rows = ['token,passport_id'];
+
+    foreach (range(1, max(1, (int) $this->argument('count'))) as $i) {
+        $email = "loadtest.{$i}@example.test";
+        $user = User::query()->where('normalized_email', User::normalizeEmail($email))->first() ?? new User(['name' => "Load Test {$i}", 'email' => $email]);
+        $user->forceFill(['status' => 'active', 'email_verified_at' => now()])->save();
+        $reg = Registration::query()->firstOrCreate(
+            ['user_id' => $user->id, 'program_id' => $program->id],
+            ['lab_id' => $lab->id, 'status' => Registration::CONFIRMED],
+        );
+        if ($reg->status !== Registration::CONFIRMED) {
+            $reg->forceFill(['status' => Registration::CONFIRMED, 'confirmed_at' => now()])->save();
+        }
+        $passport = Passport::query()->firstOrCreate(['registration_id' => $reg->id], ['status' => 'active']);
+        $rows[] = $sessions->start($user)['token'].','.$passport->id;
+    }
+
+    File::ensureDirectoryExists(dirname($output), 0700);
+    File::put($output, implode("\n", $rows)."\n");
+    @chmod($output, 0600);
+    $this->info('Sesi load test: '.(count($rows) - 1)." → {$output} (rahasia; hapus setelah uji & jalankan --revoke).");
+
+    return 0;
+})->purpose('Load test: siapkan peserta fiktif + sesi BFF (local/staging saja)');

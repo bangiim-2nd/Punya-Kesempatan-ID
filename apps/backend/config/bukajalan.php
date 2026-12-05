@@ -66,6 +66,18 @@ return [
         'checkpoint_days' => [7, 30, 90],
     ],
 
+    /*
+     * Backup terenkripsi (§16, ADR-018): harian, RPO 24 jam / RTO 4 jam; uji restore berkala.
+     * Kunci terpisah dari APP_KEY — simpan salinannya di luar server (runbook).
+     */
+    'backup' => [
+        'key' => env('BJ_BACKUP_KEY'),
+        'path' => env('BJ_BACKUP_PATH') ?: storage_path('app/private/backups'),
+        'keep_days' => (int) env('BJ_BACKUP_KEEP_DAYS', 14),
+        'mysqldump_path' => env('BJ_MYSQLDUMP_PATH') ?: 'mysqldump',
+        'mysql_path' => env('BJ_MYSQL_PATH') ?: 'mysql',
+    ],
+
     /* HSTS untuk Admin Center (portal: BJ_HSTS di apps/web). Aktifkan setelah domain & TLS final (§16, ADR-017). */
     'hsts' => (bool) env('BJ_HSTS', false),
 

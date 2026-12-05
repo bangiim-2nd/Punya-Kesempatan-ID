@@ -24,6 +24,7 @@ $safe = [
     'bukajalan.portal_url' => 'https://punyakesempatan.id',
     'app.url' => 'https://admin.punyakesempatan.id',
     'session.driver' => 'database',
+    'bukajalan.backup.key' => 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=',
 ];
 
 it('menerima konfigurasi production yang aman', function () use ($safe) {
@@ -46,6 +47,7 @@ it('menolak konfigurasi berbahaya', function (array $override) use ($safe) {
     'portal http' => [['bukajalan.portal_url' => 'http://localhost:3000']],
     'APP_URL http (link undangan staf)' => [['app.url' => 'http://admin.punyakesempatan.id']],
     'session driver bukan database' => [['session.driver' => 'file']],
+    'kunci backup kosong' => [['bukajalan.backup.key' => null]],
 ])->throws(RuntimeException::class, 'Konfigurasi deployment tidak aman');
 
 it('memeriksa nama environment tak terduga, bukan hanya production/staging', function (string $env) use ($safe) {

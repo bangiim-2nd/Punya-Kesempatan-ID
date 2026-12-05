@@ -59,6 +59,8 @@ class AppServiceProvider extends ServiceProvider
             // Link undangan staf memakai APP_URL; pencabutan sesi staf memakai tabel sessions (review E07 N4).
             'APP_URL harus https' => ! str_starts_with((string) config('app.url'), 'https://'),
             'SESSION_DRIVER harus database' => config('session.driver') !== 'database',
+            // Backup harian terenkripsi wajib (§16, ADR-018).
+            'BJ_BACKUP_KEY harus base64 32 byte' => strlen((string) base64_decode((string) config('bukajalan.backup.key'), true)) !== 32,
         ]));
 
         if ($problems !== []) {

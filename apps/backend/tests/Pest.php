@@ -22,7 +22,7 @@ pest()->extend(TestCase::class)->in('Unit');
 */
 pest()->extend(TestCase::class)
     ->use(DatabaseTruncation::class)
-    ->in('Concurrency');
+    ->in('Concurrency', 'Operations'); // Operations: mysqldump memakai koneksi terpisah (AC15)
 
 /** Header yang dikirim BFF Next.js (server-to-server). */
 function bffHeaders(?string $sessionToken = null): array
