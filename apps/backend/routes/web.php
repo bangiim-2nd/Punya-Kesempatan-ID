@@ -7,6 +7,7 @@ use App\Modules\Admin\Http\Controllers\DashboardController;
 use App\Modules\Admin\Http\Controllers\FollowUpAdminController;
 use App\Modules\Admin\Http\Controllers\IssueAdminController;
 use App\Modules\Admin\Http\Controllers\OpportunityAdminController;
+use App\Modules\Admin\Http\Controllers\PassportAdminController;
 use App\Modules\Admin\Http\Controllers\ProgramAdminController;
 use App\Modules\Admin\Http\Controllers\RegistrationAdminController;
 use App\Modules\Admin\Http\Controllers\ReportAdminController;
@@ -46,6 +47,8 @@ Route::prefix('admin')->name('admin.')->middleware(AdminSecurityHeaders::class)-
         Route::put('program/{id}', [ProgramAdminController::class, 'updateProgram']);
         Route::put('lab/{id}', [ProgramAdminController::class, 'updateLab']);
         Route::get('registrasi', [RegistrationAdminController::class, 'index'])->name('registrations');
+        Route::get('paspor', [PassportAdminController::class, 'index'])->name('passports');
+        Route::post('paspor/stempel/{id}/cabut', [PassportAdminController::class, 'revoke'])->middleware('throttle:60,1');
         Route::get('registrasi/ekspor', [RegistrationAdminController::class, 'export'])->middleware('throttle:10,1')->name('registrations.export');
         Route::post('registrasi/{id}/batal', [RegistrationAdminController::class, 'cancel'])->middleware('throttle:60,1');
         Route::post('lab/{id}/promosi', [RegistrationAdminController::class, 'promote'])->middleware('throttle:30,1');
