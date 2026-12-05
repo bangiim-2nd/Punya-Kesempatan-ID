@@ -83,7 +83,7 @@ export function toWibInput(iso: string | null): string {
 
 export function Card({ children, title }: { children: ReactNode; title?: string }) {
     return (
-        <section className="grid gap-3 rounded-[18px] border border-line bg-paper p-5">
+        <section className="grid min-w-0 gap-3 rounded-[18px] border border-line bg-paper p-5">
             {title ? <h2 className="text-lg font-extrabold">{title}</h2> : null}
             {children}
         </section>
@@ -94,4 +94,4 @@ export function EmptyState({ children }: { children: ReactNode }) {
     return <p className="rounded-[12px] border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{children}</p>;
 }
 
-export const selectClass = 'min-h-[44px] rounded-[9px] border border-[#d9d9d6] bg-paper px-3 py-2';
+export const selectClass = 'min-h-[44px] w-full min-w-0 rounded-[9px] border border-[#d9d9d6] bg-paper px-3 py-2';

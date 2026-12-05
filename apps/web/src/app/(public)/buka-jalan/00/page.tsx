@@ -78,7 +78,7 @@ function ProgramView({
             className="block aspect-[1.6] w-full object-cover lg:aspect-[1.65]"
             placeholder="blur"
           />
-          <figcaption className="px-3.5 py-2 text-[10px] text-muted">{about.photo.caption}</figcaption>
+          <figcaption className="px-3.5 py-2 text-[10px] text-[#4b535a]">{about.photo.caption}</figcaption>
         </figure>
         <div>
           <Eyebrow>{about.eyebrow}</Eyebrow>

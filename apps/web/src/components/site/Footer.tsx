@@ -8,7 +8,7 @@ export function Footer() {
       <div className="mx-auto w-[min(1160px,calc(100%-28px))] sm:w-[min(1160px,calc(100%-48px))]">
         <div className="flex flex-col items-start justify-between gap-[18px] sm:flex-row sm:gap-[30px]">
           <div>
-            <Link href="/" aria-label="Buka Jalan — beranda">
+            <Link href="/">
               <BrandLockup subtitle="ONLINE OPPORTUNITY LAB" inverted />
             </Link>
             <p className="mt-2.5 max-w-[570px] text-xs text-[#b7bec6] sm:mt-[15px]">{footer.disclaimer}</p>
@@ -26,7 +26,7 @@ export function Footer() {
           </span>
           <span>
             Developed by bangiim from{" "}
-            <a className="text-[#ffd0b5] hover:underline" href="https://glopin.id/" target="_blank" rel="noopener noreferrer">
+            <a className="text-[#ffd0b5] underline underline-offset-2" href="https://glopin.id/" target="_blank" rel="noopener noreferrer">
               GLOPIN
             </a>
           </span>

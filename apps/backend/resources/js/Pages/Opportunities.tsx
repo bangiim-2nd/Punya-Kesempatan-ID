@@ -47,7 +47,7 @@ export default function Opportunities({ programs, filters, canPublish, categorie
     return (
         <AdminLayout title="Opportunity Inventory">
             <Card>
-                <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
                     <div className="grid gap-1.5">
                         <label htmlFor="program" className="text-[13px] font-bold">
                             Program
@@ -186,7 +186,7 @@ function OppForm({ programId, categories, initial, onDone }: { programId: string
     return (
         <Card title={initial ? `Ubah: ${initial.title}` : 'Peluang baru'}>
             {initial?.status === 'published' ? <p className="text-sm text-muted">Mengubah peluang yang tayang akan mengembalikannya ke review.</p> : null}
-            <form className="grid gap-3 md:grid-cols-2" onSubmit={submit}>
+            <form className="grid grid-cols-1 gap-3 md:grid-cols-2" onSubmit={submit}>
                 <div className="grid gap-1.5">
                     <label htmlFor="opp-category" className="text-[13px] font-bold">
                         Kategori

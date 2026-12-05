@@ -26,7 +26,7 @@ export default function Programs({ programs }: { programs: Program[] }) {
             {programs.map((p) => (
                 <div key={p.id} className="grid gap-4">
                     <ProgramForm program={p} />
-                    <div className="grid gap-3 md:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                         {p.labs.map((l) => (
                             <LabForm key={l.id} lab={l} />
                         ))}
@@ -53,7 +53,7 @@ function ProgramForm({ program }: { program: Program }) {
                 {program.is_demo ? ' · Label demo aktif' : ''} · Mulai {formatWib(program.starts_at)}
             </p>
             <form
-                className="grid gap-3 md:grid-cols-2"
+                className="grid grid-cols-1 gap-3 md:grid-cols-2"
                 onSubmit={(e) => {
                     e.preventDefault();
                     form.transform((d) => ({

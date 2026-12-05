@@ -7,6 +7,8 @@
     "web:build": "pnpm --filter web build",
     "web:lint": "pnpm --filter web lint",
     "web:typecheck": "pnpm --filter web typecheck",
-    "guardrails": "python .claude/skills/buka-jalan-builder/scripts/check_guardrails.py ."
+    "guardrails": "python .claude/skills/buka-jalan-builder/scripts/check_guardrails.py .",
+    "e2e": "pnpm --filter e2e test",
+    "e2e:a11y": "pnpm --filter e2e test:a11y"
   }
 }

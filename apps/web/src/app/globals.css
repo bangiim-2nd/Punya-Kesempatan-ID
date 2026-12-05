@@ -36,3 +36,15 @@ body {
     padding-bottom: 5rem;
   }
 }
+
+/* AC14 — reduced motion: jaring pengaman global di atas varian motion-safe (E08-b). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

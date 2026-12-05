@@ -32,7 +32,7 @@ export default function Registrations({ programs, filters, rows }: Props) {
     return (
         <AdminLayout title="Registrasi">
             <Card>
-                <div className="grid gap-3 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                     <Select id="program" label="Program" value={filters.program} onChange={(v) => apply({ program: v, lab: null })}>
                         {programs.map((p) => (
                             <option key={p.id} value={p.id}>
@@ -62,7 +62,7 @@ export default function Registrations({ programs, filters, rows }: Props) {
                 {rows.length === 0 ? (
                     <EmptyState>Tidak ada registrasi untuk filter ini.</EmptyState>
                 ) : (
-                    <div className="overflow-x-auto">
+                    <div className="min-w-0 overflow-x-auto rounded-[9px] focus-visible:outline-2 focus-visible:outline-orange" tabIndex={0} role="region" aria-label="Tabel registrasi">
                         <table className="w-full text-left text-sm">
                             <thead>
                                 <tr className="border-b border-line text-xs text-muted">

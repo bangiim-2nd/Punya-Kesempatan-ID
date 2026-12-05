@@ -15,7 +15,7 @@ export function BrandHeader() {
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-cream/95 backdrop-blur-md">
       <div className="mx-auto flex min-h-16 w-[min(1160px,calc(100%-28px))] items-center justify-between gap-3 sm:min-h-[77px] sm:w-[min(1160px,calc(100%-48px))] sm:gap-6">
-        <Link href="/" aria-label="Buka Jalan — beranda" className="text-sm sm:text-base">
+        <Link href="/" className="text-sm sm:text-base">
           <BrandLockup subtitle="ONLINE LAB / 00" />
         </Link>
 

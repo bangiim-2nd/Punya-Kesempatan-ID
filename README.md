@@ -43,3 +43,17 @@ pnpm web:lint && pnpm web:typecheck && pnpm web:build
 pnpm --filter web test   # Vitest (BFF)
 pnpm guardrails            # tidak boleh ada ERROR
 ```
+
+## E2E & aksesibilitas (Playwright, E08-b)
+Journey Definition of Done §21 (publik → registrasi terverifikasi → paspor → Connect oleh fasilitator →
+rencana → self-report → review → laporan agregat) dan AC14 (axe WCAG 2.1 AA di 360px/tablet/desktop,
+keyboard, reduced motion). Berjalan di lokal/staging dengan akun fiktif `@example.test`.
+```bash
+pnpm --filter e2e install-browsers   # sekali: unduh Chromium
+pnpm web:build                       # portal diuji dalam mode produksi (CSP di-enforce)
+pnpm e2e                             # menyalakan php artisan serve + next start bila belum jalan
+pnpm e2e:a11y                        # hanya aksesibilitas
+```
+`globalSetup` menjalankan `php artisan e2e:prepare` (ditolak di luar local/testing): membuka pendaftaran
+program demo 00 dan membuat staf uji `e2e.*@example.test` ber-MFA. Email dibaca dari `storage/logs/mail-dev.log`.
+

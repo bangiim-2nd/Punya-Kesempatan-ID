@@ -20,6 +20,7 @@ export function BrandLockup({ subtitle, inverted = false }: { subtitle: string; 
         >
           {subtitle}
         </small>
+        <span className="sr-only"> — beranda</span>
       </span>
     </span>
   );

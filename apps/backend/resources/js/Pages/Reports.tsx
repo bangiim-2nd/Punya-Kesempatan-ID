@@ -28,7 +28,7 @@ export default function Reports({ programs, filters, report, config, has_demo, m
     return (
         <AdminLayout title="Laporan KPI & VOP">
             <Card>
-                <div className="grid gap-3 md:grid-cols-[1fr_auto_auto] md:items-end">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto_auto] md:items-end">
                     <div className="grid gap-1.5">
                         <label htmlFor="program" className="text-[13px] font-bold">
                             Program
@@ -73,7 +73,7 @@ export default function Reports({ programs, filters, report, config, has_demo, m
                 <p className="text-sm text-muted">
                     Cut-off <b>{formatWib(report.cutoff)}</b> · Denominator (peserta hadir unik): <b>{report.denominator ?? hidden}</b>
                 </p>
-                <div className="overflow-x-auto">
+                <div className="min-w-0 overflow-x-auto rounded-[9px] focus-visible:outline-2 focus-visible:outline-orange" tabIndex={0} role="region" aria-label="Tabel indikator">
                     <table className="w-full text-left text-sm">
                         <caption className="sr-only">Indikator KPI pilot dan VOP</caption>
                         <thead>

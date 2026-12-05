@@ -29,7 +29,7 @@ export default function Access({ assignments, programs, roles, auditFilter, audi
         <AdminLayout title="Akses & Privasi">
             <AssignForm programs={programs} roles={roles} breakGlassReasons={breakGlassReasons} />
             <Card title={`Role staf (${assignments.length})`}>
-                <div className="overflow-x-auto">
+                <div className="min-w-0 overflow-x-auto rounded-[9px] focus-visible:outline-2 focus-visible:outline-orange" tabIndex={0} role="region" aria-label="Tabel role staf">
                     <table className="w-full text-left text-sm">
                         <thead>
                             <tr className="border-b border-line text-xs text-muted">
@@ -150,7 +150,7 @@ function AssignForm({ programs, roles, breakGlassReasons }: { programs: Props['p
     return (
         <Card title="Beri role">
             <form
-                className="grid gap-3 md:grid-cols-2"
+                className="grid grid-cols-1 gap-3 md:grid-cols-2"
                 onSubmit={(e) => {
                     e.preventDefault();
                     form.transform((d) => ({ ...d, scope_id: d.scope_type === 'global' ? null : d.scope_id || null, break_glass_reason: d.break_glass_reason || null }));

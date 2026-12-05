@@ -26,7 +26,7 @@ export default function Issues({ programs, filters, owners, rows }: Props) {
         <AdminLayout title="Isu & Tindakan">
             <Alert tone="info">Tulis ringkasan layanan tanpa nama, email, nomor HP, atau nomor identitas peserta.</Alert>
             <Card>
-                <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
                     <div className="grid gap-1.5">
                         <label htmlFor="program" className="text-[13px] font-bold">
                             Program
@@ -114,7 +114,7 @@ function IssueForm({ programId, owners, initial, onDone }: { programId: string; 
 
     return (
         <Card title={initial ? 'Ubah isu' : 'Isu baru'}>
-            <form className="grid gap-3 md:grid-cols-2" onSubmit={submit}>
+            <form className="grid grid-cols-1 gap-3 md:grid-cols-2" onSubmit={submit}>
                 <div className="grid gap-1.5 md:col-span-2">
                     <label htmlFor="issue_summary" className="text-[13px] font-bold">
                         Ringkasan isu
