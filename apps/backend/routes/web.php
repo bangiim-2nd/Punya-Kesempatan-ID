@@ -5,6 +5,7 @@ use App\Modules\Admin\Http\Controllers\AttendanceAdminController;
 use App\Modules\Admin\Http\Controllers\DashboardController;
 use App\Modules\Admin\Http\Controllers\ProgramAdminController;
 use App\Modules\Admin\Http\Controllers\RegistrationAdminController;
+use App\Modules\Admin\Http\Controllers\ReportAdminController;
 use App\Modules\Admin\Http\Controllers\ReviewAdminController;
 use Illuminate\Support\Facades\Route;
 
@@ -40,5 +41,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::put('program/{id}', [ProgramAdminController::class, 'updateProgram']);
         Route::put('lab/{id}', [ProgramAdminController::class, 'updateLab']);
         Route::get('registrasi', [RegistrationAdminController::class, 'index'])->name('registrations');
+
+        // Laporan KPI/VOP (E07-c) — agregat saja; ekspor diaudit & dibatasi.
+        Route::get('laporan', [ReportAdminController::class, 'index'])->name('reports');
+        Route::get('laporan/ekspor', [ReportAdminController::class, 'export'])->middleware('throttle:10,1')->name('reports.export');
     });
 });

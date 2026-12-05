@@ -9,6 +9,7 @@ const NAV: { href: string; label: string; roles?: string[] }[] = [
     { href: '/admin/review', label: 'Review', roles: ['follow_up_officer'] },
     { href: '/admin/program', label: 'Program & Lab', roles: ['program_manager'] },
     { href: '/admin/registrasi', label: 'Registrasi', roles: ['program_manager'] },
+    { href: '/admin/laporan', label: 'Laporan KPI/VOP', roles: ['program_manager', 'research_viewer', 'super_admin'] },
 ];
 
 const ROLE_LABEL: Record<string, string> = {

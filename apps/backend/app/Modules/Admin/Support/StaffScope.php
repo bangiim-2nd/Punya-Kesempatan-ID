@@ -33,6 +33,20 @@ final class StaffScope
         return Program::query()->whereIn('id', $programIds ?: ['-']);
     }
 
+    /**
+     * Program untuk laporan agregat (tanpa data pribadi): super_admin/research_viewer global → semua;
+     * program_manager/research_viewer ber-scope program → program tersebut.
+     */
+    public static function reportPrograms(User $user): Builder
+    {
+        $assignments = $user->roleAssignments()->whereIn('role', ['super_admin', 'research_viewer', 'program_manager'])->get(['role', 'scope_type', 'scope_id']);
+        if ($assignments->contains(fn ($a) => $a->scope_type === 'global')) {
+            return Program::query();
+        }
+
+        return Program::query()->whereIn('id', $assignments->where('scope_type', 'program')->pluck('scope_id')->all() ?: ['-']);
+    }
+
     public static function hasAnyRole(User $user, array $roles): bool
     {
         return $user->roleAssignments()->whereIn('role', $roles)->exists();

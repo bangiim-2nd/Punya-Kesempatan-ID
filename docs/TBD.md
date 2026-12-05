@@ -9,7 +9,8 @@
 - [ ] Fasilitator & mitra
 - [ ] Zoom link
 - [ ] Retensi data
-- [ ] Definisi milestone VOP
+- [ ] Definisi milestone VOP (default sementara di ADR-015: laporan selesai terverifikasi, tidak dicabut, dalam D+30)
+- [ ] Ambang publikasi agregat (default `BJ_REPORT_MIN_CELL=5`, ADR-015)
 - [ ] Approval publish
 - [ ] Tim & anggaran development
 - [ ] Retensi & penghapusan: user tak terverifikasi, registrasi expired, outbox, idempotency (ADR-011 P2, E08)

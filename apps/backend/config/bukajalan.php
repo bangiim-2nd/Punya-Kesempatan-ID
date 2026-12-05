@@ -66,6 +66,25 @@ return [
         'checkpoint_days' => [7, 30, 90],
     ],
 
+    /*
+     * Laporan KPI/VOP (§15, ADR-015). Ambang publikasi & definisi milestone = TBD;
+     * nilai default di bawah adalah asumsi pilot yang dapat diubah tanpa deploy kode.
+     */
+    'reporting' => [
+        'min_cell' => (int) env('BJ_REPORT_MIN_CELL', 5),      // sel 1..min_cell-1 disembunyikan
+        'first_step_days' => 7,
+        'vop_window_days' => (int) env('BJ_VOP_WINDOW_DAYS', 30),
+        // Target ilustratif D2 hlm. 5 — bukan hasil aktual.
+        'targets' => [
+            'attended' => [50, 75, 100],
+            'assessed' => [43, 64, 85],
+            'completed' => [35, 53, 70],
+            'action_plan' => [30, 45, 60],
+            'first_step' => [20, 30, 40],
+            'vop' => [13, 19, 25],
+        ],
+    ],
+
     /* Secret BFF → backend. Wajib ≥32 karakter di staging/production (fail-fast). */
     'bff_service_secret' => env('BFF_SERVICE_SECRET'),
 ];
