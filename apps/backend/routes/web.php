@@ -4,6 +4,7 @@ use App\Modules\Admin\Http\Controllers\AccessAdminController;
 use App\Modules\Admin\Http\Controllers\AdminAuthController;
 use App\Modules\Admin\Http\Controllers\AttendanceAdminController;
 use App\Modules\Admin\Http\Controllers\DashboardController;
+use App\Modules\Admin\Http\Controllers\FollowUpAdminController;
 use App\Modules\Admin\Http\Controllers\IssueAdminController;
 use App\Modules\Admin\Http\Controllers\OpportunityAdminController;
 use App\Modules\Admin\Http\Controllers\ProgramAdminController;
@@ -45,6 +46,8 @@ Route::prefix('admin')->name('admin.')->middleware(AdminSecurityHeaders::class)-
         Route::put('program/{id}', [ProgramAdminController::class, 'updateProgram']);
         Route::put('lab/{id}', [ProgramAdminController::class, 'updateLab']);
         Route::get('registrasi', [RegistrationAdminController::class, 'index'])->name('registrations');
+        Route::get('tindak-lanjut', [FollowUpAdminController::class, 'index'])->name('followups');
+        Route::put('tindak-lanjut/{id}/pic', [FollowUpAdminController::class, 'assign'])->middleware('throttle:120,1');
 
         // Laporan KPI/VOP (E07-c) — agregat saja; ekspor diaudit & dibatasi.
         Route::get('laporan', [ReportAdminController::class, 'index'])->name('reports');

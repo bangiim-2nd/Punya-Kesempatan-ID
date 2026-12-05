@@ -59,6 +59,23 @@ test("Admin Center di semua viewport", async ({ browser }) => {
   await admin.context().close();
 });
 
+test("Admin Center: halaman petugas & fasilitator", async ({ browser }) => {
+  for (const [account, paths] of [
+    [STAFF.officer, ["/admin/review", "/admin/tindak-lanjut"]],
+    [STAFF.facilitator, ["/admin/kehadiran"]],
+  ] as const) {
+    const admin = await staffLogin(browser, account);
+    for (const vp of [VIEWPORTS[0], VIEWPORTS[2]]) {
+      await admin.setViewportSize({ width: vp.width, height: vp.height });
+      for (const path of paths) {
+        await admin.goto(`${ADMIN_URL}${path}`);
+        await audit(admin, `${path} @${vp.name}`);
+      }
+    }
+    await admin.context().close();
+  }
+});
+
 test("keyboard: tautan lewati konten menjadi fokus pertama dan terlihat", async ({ page }) => {
   await page.goto("/");
   await page.keyboard.press("Tab");

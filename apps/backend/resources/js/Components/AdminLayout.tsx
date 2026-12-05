@@ -7,6 +7,7 @@ const NAV: { href: string; label: string; roles?: string[] }[] = [
     { href: '/admin', label: 'Overview' },
     { href: '/admin/kehadiran', label: 'Kehadiran', roles: ['facilitator'] },
     { href: '/admin/review', label: 'Review', roles: ['follow_up_officer'] },
+    { href: '/admin/tindak-lanjut', label: 'Tindak lanjut', roles: ['follow_up_officer'] },
     { href: '/admin/program', label: 'Program & Lab', roles: ['program_manager'] },
     { href: '/admin/registrasi', label: 'Registrasi', roles: ['program_manager'] },
     { href: '/admin/peluang', label: 'Peluang', roles: ['content_editor', 'program_manager'] },
