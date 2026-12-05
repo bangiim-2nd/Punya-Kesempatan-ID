@@ -26,7 +26,7 @@ export function ProgramUnavailable({ path }: { path: string }) {
         <Link
           href={path}
           prefetch={false}
-          className="mt-5 inline-flex min-h-12 items-center rounded-[11px] bg-orange px-5 font-extrabold text-ink hover:bg-[#ff874b]"
+          className="mt-5 inline-flex min-h-12 items-center rounded-[11px] bg-orange px-5 font-extrabold text-ink hover:bg-[#FF7B40]"
         >
           Coba lagi
         </Link>

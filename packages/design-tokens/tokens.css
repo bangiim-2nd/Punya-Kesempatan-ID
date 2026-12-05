@@ -1,9 +1,10 @@
-/* Buka Jalan — design tokens dari prototipe P1 (Blueprint v1.1 §13) */
+/* Buka Jalan — design tokens (Blueprint v1.1 §13). Oranye utama = warna logo penyelenggara
+   (#FF4F01, diambil dari logo PKS Bidang TIL, 2026-12-05); turunan dihitung dengan kontras WCAG AA. */
 :root {
   --bj-ink: #181e25;
   --bj-muted: #606972;
-  --bj-orange: #ec6b2e;
-  --bj-deep: #a63c0d;     /* gunakan untuk teks oranye di atas terang (kontras) */
+  --bj-orange: #FF4F01;
+  --bj-deep: #B23701;     /* gunakan untuk teks oranye di atas terang (kontras) */
   --bj-cream: #f7f4ee;
   --bj-paper: #ffffff;
   --bj-line: #e6e2db;
@@ -25,7 +26,7 @@
 
 /* Tailwind (v4) — salin ke globals.css:
 @theme {
-  --color-ink: #181e25; --color-muted: #606972; --color-orange: #ec6b2e; --color-deep: #a63c0d;
+  --color-ink: #181e25; --color-muted: #606972; --color-orange: #FF4F01; --color-deep: #B23701;
   --color-cream: #f7f4ee; --color-paper: #ffffff; --color-line: #e6e2db;
   --color-green: #176f55; --color-blue: #255eae; --color-purple: #7552a8;
   --radius-bj: 20px;

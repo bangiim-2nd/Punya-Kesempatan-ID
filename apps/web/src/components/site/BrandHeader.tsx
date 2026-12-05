@@ -30,7 +30,7 @@ export function BrandHeader() {
         <div className="flex items-center gap-2">
           <Link
             href={`${site.programPath}#registrasi`}
-            className="inline-flex min-h-9 items-center gap-2 rounded-[11px] bg-orange px-3 py-2 text-xs font-extrabold text-ink hover:bg-[#ff874b] sm:min-h-10 sm:px-[15px] sm:text-[13px]"
+            className="inline-flex min-h-9 items-center gap-2 rounded-[11px] bg-orange px-3 py-2 text-xs font-extrabold text-ink hover:bg-[#FF7B40] sm:min-h-10 sm:px-[15px] sm:text-[13px]"
           >
             <span className="sm:hidden">Status</span>
             <span className="hidden sm:inline">Status pendaftaran</span>

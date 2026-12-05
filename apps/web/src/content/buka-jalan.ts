@@ -90,6 +90,19 @@ export const faq = [
   },
 ] as const;
 
+/**
+ * Identitas penyelenggara (TBD §20 dijawab pemilik produk 2026-12-05; ADR-008: konten informasi,
+ * bukan dasar akses/pemrosesan data). `socials` sengaja kosong sampai akun resmi ditetapkan —
+ * kolom media sosial hanya tampil bila diisi (tanpa skrip/embed pihak ketiga).
+ */
+export const organizer = {
+  label: "Diselenggarakan oleh:",
+  name: "Bidang Teknologi, Industri dan Lingkungan Hidup PKS",
+  url: "https://pks.id",
+  logo: { src: "/brand/pks-bidang-til.png", width: 600, height: 364 },
+  socials: [] as { label: string; href: string }[],
+};
+
 export const footer = {
   disclaimer:
     "Rancangan profil kegiatan dan registrasi untuk Buka Jalan 00, program usulan PKS. Informasi di halaman ini bukan pengumuman penyelenggaraan atau pendaftaran resmi.",

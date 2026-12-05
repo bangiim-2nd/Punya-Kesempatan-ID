@@ -78,7 +78,7 @@ export function StampBadge({ mission, large = false }: { mission: PassportMissio
   return (
     <span
       className={`grid place-items-center rounded-full border-2 border-dashed ${large ? "size-16" : "size-12"} ${
-        mission.awarded ? "border-deep bg-[#fbe4d4] text-deep" : "border-[#b9b3a9] text-[#9aa1a8]"
+        mission.awarded ? "border-deep bg-[#FFE5D9] text-deep" : "border-[#b9b3a9] text-[#9aa1a8]"
       }`}
     >
       <Icon name={mission.awarded ? m.icon : "lock"} className={large ? "size-7" : "size-5"} />

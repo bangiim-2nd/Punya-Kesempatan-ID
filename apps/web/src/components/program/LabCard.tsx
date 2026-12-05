@@ -3,7 +3,7 @@ import { Icon, type IconName } from "@/components/icons";
 import type { Lab, LabCode } from "@/lib/api/public-catalog";
 
 const look: Record<LabCode, { icon: IconName; tone: string }> = {
-  career: { icon: "brief", tone: "bg-[#fbe4d4] text-deep" },
+  career: { icon: "brief", tone: "bg-[#FFE5D9] text-deep" },
   skill: { icon: "book", tone: "bg-[#e8efff] text-blue" },
   creator: { icon: "bulb", tone: "bg-[#eee8fa] text-purple" },
 };

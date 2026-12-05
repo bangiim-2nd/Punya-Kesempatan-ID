@@ -38,7 +38,7 @@ export default function Home() {
           mencatat langkah nyata yang kamu ambil.
         </p>
         <div className="mt-6 flex flex-wrap gap-2 sm:gap-3">
-          <Link href={site.programPath} className={`${btn} bg-orange text-ink hover:bg-[#ff874b]`}>
+          <Link href={site.programPath} className={`${btn} bg-orange text-ink hover:bg-[#FF7B40]`}>
             Lihat Buka Jalan 00 <Icon name="right" />
           </Link>
           <Link href="/tentang" className={`${btn} border border-[#747a81] text-white hover:bg-white/5`}>
@@ -110,7 +110,7 @@ async function FeaturedProgram() {
           {program.title}
         </h3>
         {program.summary ? <p className="mt-3 text-[#515b63]">{program.summary}</p> : null}
-        <Link href={site.programPath} className={`${btn} mt-5 bg-orange text-ink hover:bg-[#ff874b]`}>
+        <Link href={site.programPath} className={`${btn} mt-5 bg-orange text-ink hover:bg-[#FF7B40]`}>
           Detail program <Icon name="right" />
         </Link>
       </div>

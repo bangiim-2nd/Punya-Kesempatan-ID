@@ -40,7 +40,7 @@ export function ProgramHero({ program }: { program: Program }) {
           {program.summary ? <p className="max-w-[510px] text-sm text-[#d5d9dd] sm:text-base">{program.summary}</p> : null}
 
           <div className="mt-5 flex flex-wrap gap-2 sm:mt-[26px] sm:gap-3">
-            <Link href="#registrasi" className={`${btn} bg-orange text-ink hover:bg-[#ff874b]`}>
+            <Link href="#registrasi" className={`${btn} bg-orange text-ink hover:bg-[#FF7B40]`}>
               Lihat status pendaftaran <Icon name="right" />
             </Link>
             <Link href="#lab" className={`${btn} border border-[#747a81] text-white hover:bg-white/5`}>
@@ -116,7 +116,7 @@ function HeroArt() {
             <span
               key={label}
               className={`flex items-center justify-center gap-[5px] rounded-md border border-dashed px-[3px] py-2 text-[9px] font-extrabold sm:text-[10px] ${
-                i === 0 ? "border-[#d56a2c] bg-[#fbe4d4] text-deep" : "border-[#b9b3a9]"
+                i === 0 ? "border-[#d56a2c] bg-[#FFE5D9] text-deep" : "border-[#b9b3a9]"
               }`}
             >
               <Icon name={icon} className="size-4" />

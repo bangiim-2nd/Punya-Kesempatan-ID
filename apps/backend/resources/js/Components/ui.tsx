@@ -6,7 +6,7 @@ export type SharedProps = {
 };
 
 export const primaryButton =
-    'inline-flex min-h-11 items-center justify-center gap-2 rounded-[11px] bg-orange px-5 py-2.5 font-extrabold text-ink hover:bg-[#ff874b] disabled:cursor-not-allowed disabled:opacity-60';
+    'inline-flex min-h-11 items-center justify-center gap-2 rounded-[11px] bg-orange px-5 py-2.5 font-extrabold text-ink hover:bg-[#FF7B40] disabled:cursor-not-allowed disabled:opacity-60';
 
 export const secondaryButton =
     'inline-flex min-h-10 items-center justify-center rounded-[11px] border border-line bg-paper px-4 py-2 text-sm font-bold hover:border-orange disabled:opacity-60';

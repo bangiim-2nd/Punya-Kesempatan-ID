@@ -105,7 +105,7 @@ function StatusCard({ reg }: { reg: MyRegistration }) {
 
       <div className="flex flex-wrap items-center gap-3">
         {reg.status === "confirmed" ? (
-          <Link href="/buka-jalan/paspor" className="inline-flex min-h-11 items-center rounded-[11px] bg-orange px-4 text-sm font-extrabold text-ink hover:bg-[#ff874b]">
+          <Link href="/buka-jalan/paspor" className="inline-flex min-h-11 items-center rounded-[11px] bg-orange px-4 text-sm font-extrabold text-ink hover:bg-[#FF7B40]">
             Buka Digital Passport
           </Link>
         ) : null}

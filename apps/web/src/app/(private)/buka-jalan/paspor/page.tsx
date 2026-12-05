@@ -44,7 +44,7 @@ async function Content() {
 }
 
 const QUICK = [
-  { path: "career", icon: "brief", tone: "bg-[#fbe4d4] text-deep", hint: "Persiapan kerja & CV" },
+  { path: "career", icon: "brief", tone: "bg-[#FFE5D9] text-deep", hint: "Persiapan kerja & CV" },
   { path: "skill", icon: "book", tone: "bg-[#e8efff] text-blue", hint: "Belajar & portofolio" },
   { path: "business", icon: "bulb", tone: "bg-[#e3f3e9] text-green", hint: "Ide & karya" },
 ] as const;
@@ -63,7 +63,7 @@ function Home({ passport, checkedIn }: { passport: PassportView; checkedIn: bool
           <p className="mt-3 max-w-md text-muted">
             Temukan kesempatan, pilih bantuan yang kamu butuhkan, dan catat langkah berikutnya.
           </p>
-          <Link href={`${SELF}/misi`} className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-[11px] bg-orange px-5 font-extrabold text-ink hover:bg-[#ff874b]">
+          <Link href={`${SELF}/misi`} className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-[11px] bg-orange px-5 font-extrabold text-ink hover:bg-[#FF7B40]">
             Lihat misi saya <Icon name="arrow" className="size-5" />
           </Link>
         </div>
@@ -111,7 +111,7 @@ function Home({ passport, checkedIn }: { passport: PassportView; checkedIn: bool
       <div className="grid gap-3 lg:grid-cols-2">
         <section aria-labelledby="nextstep-title" className="grid content-start gap-2 rounded-[18px] border border-line bg-paper p-5">
           <div className="flex items-center gap-3">
-            <span className="grid size-11 place-items-center rounded-xl bg-[#fbe4d4] text-deep"><Icon name="step" className="size-5" /></span>
+            <span className="grid size-11 place-items-center rounded-xl bg-[#FFE5D9] text-deep"><Icon name="step" className="size-5" /></span>
             <div>
               <h2 id="nextstep-title" className="font-display text-lg font-bold">My Next Step</h2>
               <small className="text-muted">Rencanakan satu tindakan.</small>

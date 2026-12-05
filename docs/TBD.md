@@ -1,7 +1,7 @@
 # Keputusan TBD sebelum go-live (Blueprint §20)
-- [ ] Identitas resmi penyelenggara / pengendali data
+- [ ] Identitas resmi penyelenggara / pengendali data — penyelenggara ditampilkan: Bidang Teknologi, Industri dan Lingkungan Hidup PKS (2026-12-05, blok di atas footer). Pengendali data & notice privasi final masih TBD
 - [ ] DNS & hosting
-- [ ] Logo / aset final
+- [ ] Logo / aset final — warna utama mengikuti logo penyelenggara #FF4F01 (2026-12-05); logo Buka Jalan final & akun media sosial resmi masih TBD
 - [ ] Mekanisme login (email-link vs password)
 - [ ] Kapasitas per lab
 - [ ] Kriteria peserta & kebijakan usia (<18 / wali)
